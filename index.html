@@ -1,0 +1,1592 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05070d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2712%27 fill=%27%2305070d%27/%3E%3Cpath d=%27M12 44h22l6-16h12%27 stroke=%27%238ec5ff%27 stroke-width=%274%27 fill=%27none%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3Ccircle cx=%2748%27 cy=%2820%27 r=%276%27 fill=%27%23ffd46b%27/%3E%3C/svg%3E">
+<link rel="manifest" href="./skyglow.webmanifest">
+<title>SkyGlow — Light Pollution Data Hub</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#05070d;color:#fff;font-family:'Inter',sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:2px}
+::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.3)}
+
+/* Splash */
+#splash{position:fixed;top:0;right:0;bottom:0;left:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#000}
+#splash canvas{position:absolute;top:0;right:0;bottom:0;left:0}
+#splash .content{position:relative;z-index:10;text-align:center;user-select:none}
+#splash h1{font-weight:200;letter-spacing:.5em;font-size:clamp(1.5rem,5vw,3.5rem);margin-bottom:4px;color:#fff}
+#splash .sub{color:rgba(255,255,255,.4);font-size:clamp(9px,1.5vw,12px);letter-spacing:.25em;font-family:'Space Mono',monospace;text-transform:uppercase;margin-bottom:4rem}
+#splash .enter-btn{padding:1.25rem 4rem;border:1px solid rgba(255,255,255,.2);background:transparent;color:#fff;font-size:12px;letter-spacing:.3em;font-weight:300;font-family:'Space Grotesk',sans-serif;cursor:pointer;transition:all .3s}
+#splash .enter-btn:hover{background:#fff;color:#000}
+#splash .enter-btn:active{transform:scale(.97)}
+#splash .tech{color:rgba(255,255,255,.25);font-size:9px;margin-top:2.5rem;font-family:'Space Mono',monospace;letter-spacing:.15em}
+
+/* App */
+#app{display:none;height:100vh;flex-direction:column}
+#app.show{display:flex}
+header{height:36px;border-bottom:1px solid rgba(255,255,255,.1);display:flex;align-items:center;padding:0 16px;flex-shrink:0}
+header .title{font-size:10px;letter-spacing:.3em;font-family:'Space Mono',monospace;font-weight:300}
+header .tag{margin-left:8px;color:rgba(255,255,255,.4);font-size:9px;font-family:'Space Mono',monospace}
+header .right{margin-left:auto;display:flex;align-items:center;gap:4px}
+header .lang-btn{font-size:9px;font-family:'Space Mono',monospace;padding:2px 4px;text-transform:uppercase;background:none;border:none;color:rgba(255,255,255,.4);cursor:pointer;transition:color .2s}
+header .lang-btn:hover{color:#fff}
+header .lang-btn.active{color:#fff;font-weight:700}
+header .tech-label{color:rgba(255,255,255,.4);font-size:9px;font-family:'Space Mono',monospace;letter-spacing:.1em;margin-left:8px}
+
+.main{display:flex;flex:1;min-height:0}
+
+/* Left panel */
+.left-panel{width:280px;border-right:1px solid rgba(255,255,255,.1);flex-shrink:0;display:flex;flex-direction:column;overflow:hidden}
+.top5{padding:12px;border-bottom:1px solid rgba(255,255,255,.1);flex-shrink:0}
+.top5 .label{color:rgba(255,255,255,.4);font-size:9px;font-family:'Space Mono',monospace;letter-spacing:.2em;display:block;margin-bottom:6px}
+.top5 .row{display:flex;gap:4px;overflow-x:auto}
+.top5 .chip{flex-shrink:0;font-size:9px;font-family:'Space Mono',monospace;color:#FFB300;padding:4px 8px;border:1px solid rgba(255,179,0,.2);background:none;cursor:pointer;transition:border-color .2s;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top5 .chip:hover{border-color:rgba(255,179,0,.5)}
+
+.filters{padding:12px;border-bottom:1px solid rgba(255,255,255,.1);flex-shrink:0}
+.filters .head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px}
+.filters .head .t{font-size:10px;letter-spacing:.3em;font-family:'Space Mono',monospace}
+.filters .head .c{color:rgba(255,255,255,.4);font-size:10px;font-family:'Space Mono',monospace}
+.filter-chips{display:flex;gap:4px;margin-bottom:8px}
+.filter-chip{font-size:9px;font-family:'Space Mono',monospace;padding:4px 8px;border:1px solid rgba(255,255,255,.06);background:none;color:rgba(255,255,255,.4);cursor:pointer;transition:all .2s}
+.filter-chip:hover{border-color:rgba(255,255,255,.2)}
+.filter-chip.active{border-color:rgba(255,255,255,.5);color:#fff}
+.sort-dist{font-size:9px;padding:4px 8px;border:1px solid rgba(255,255,255,.06);background:none;color:rgba(255,255,255,.4);cursor:pointer;margin-left:auto;transition:all .2s}
+.sort-dist.active{border-color:rgba(255,179,0,.5);color:#FFB300}
+.search-input{width:100%;background:rgba(255,255,255,.04);color:#fff;font-size:12px;padding:8px 12px;border:1px solid rgba(255,255,255,.1);font-family:'Inter',sans-serif;outline:none;transition:border-color .2s}
+.search-hint{display:none;margin-top:8px;padding:8px 10px;background:rgba(145,188,255,.12);border:1px solid rgba(145,188,255,.35);border-radius:14px;color:#cde2ff;font-size:11px}
+.search-hint.show{display:block}
+.favorites{padding:14px 12px;border-bottom:1px solid rgba(255,255,255,.08);flex-shrink:0}
+.favorites .label{display:block;color:rgba(224,234,255,.72);font-size:10px;letter-spacing:.18em;font-family:'JetBrains Mono',monospace;margin-bottom:8px}
+.favorites-row{display:flex;gap:6px;overflow-x:auto}
+.fav-chip{flex-shrink:0;border:1px solid rgba(132,198,255,.28);background:rgba(102,164,255,.1);color:#dcebff;padding:6px 10px;font-size:10px;border-radius:999px;cursor:pointer}
+.fav-empty{color:rgba(255,255,255,.35);font-size:11px}
+.search-input::placeholder{color:rgba(255,255,255,.3)}
+.search-input:focus{border-color:rgba(255,255,255,.2)}
+
+.city-list{flex:1;overflow-y:auto}
+.city-row{cursor:pointer;height:56px;display:flex;align-items:center;padding:0 12px;gap:12px;border-bottom:1px solid rgba(255,255,255,.03);transition:background .15s}
+.city-row:hover{background:rgba(255,255,255,.04)}
+.city-row.active{background:rgba(255,255,255,.06)}
+.city-row.highlighted{background:rgba(255,179,0,.06)}
+.city-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}
+.city-info{min-width:0;flex:1}
+.city-name{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+.city-meta{color:rgba(255,255,255,.68);font-size:9px;font-family:'Space Mono',monospace;margin-top:2px}
+.city-bortle{color:#FFB300;font-size:14px;font-family:'Space Mono',monospace;font-weight:500;flex-shrink:0}
+.no-results{padding:24px;text-align:center;color:rgba(255,255,255,.3);font-size:12px;font-family:'Space Mono',monospace}
+
+/* Map */
+.map-area{flex:1;min-width:0;position:relative}
+#map{width:100%;height:100%}
+.leaflet-container{background:#03040a!important;font-family:'Inter',sans-serif!important}
+.leaflet-control-zoom a{background:#0a0a0a!important;color:#fff!important;border-color:#222!important;width:28px!important;height:28px!important;line-height:28px!important;font-size:14px!important}
+.leaflet-control-attribution{background:rgba(0,0,0,.8)!important;color:#444!important;font-size:9px!important}
+.leaflet-control-attribution a{color:#555!important}
+.leaflet-tooltip.city-tooltip{background:#121212!important;color:#fff!important;border:1px solid #333!important;border-radius:0!important;font-family:'Space Mono',monospace!important;font-size:11px!important;padding:4px 8px!important;box-shadow:none!important;white-space:nowrap}
+.leaflet-tooltip.city-tooltip::before{border-top-color:#333!important}
+
+/* Right panel */
+.right-panel{width:360px;border-left:1px solid rgba(160,206,255,.2);flex-shrink:0;display:none;flex-direction:column;overflow-y:auto;background:rgba(13,18,34,.72);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 32px rgba(67,127,255,.16)}
+.right-panel.show{display:flex}
+.rp-header{padding:16px;border-bottom:1px solid rgba(255,255,255,.08);display:flex;align-items:flex-start;justify-content:space-between;flex-shrink:0}
+.rp-header h3{font-size:18px;font-weight:700;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+.rp-header .sub-en{color:rgba(255,255,255,.4);font-size:10px;font-family:'Space Mono',monospace;letter-spacing:.1em}
+.rp-btns{display:flex;gap:4px;flex-shrink:0;margin-left:8px}
+.rp-btn{width:28px;height:28px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.08);background:none;color:rgba(255,255,255,.4);font-size:12px;cursor:pointer;transition:all .2s}
+.rp-btn:hover{color:#fff;border-color:rgba(255,255,255,.2)}
+.rp-compare-btn{width:auto;padding:0 8px;font-size:9px;font-family:'Space Mono',monospace}
+
+.rp-grid{padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;border-bottom:1px solid rgba(255,255,255,.08);flex-shrink:0}
+.rp-grid .label{color:rgba(255,255,255,.68);font-size:9px;font-family:'Space Mono',monospace;letter-spacing:.2em;display:block}
+.rp-grid .val-amber{color:#FFB300;font-family:'Space Mono',monospace;font-size:24px;font-weight:500}
+.rp-grid .val-amber small{color:rgba(255,255,255,.3);font-size:8px;margin-left:2px}
+.rp-grid .val{color:#fff;font-family:'Space Mono',monospace;font-size:11px}
+.rp-grid .type-bar{display:flex;align-items:center;gap:8px;margin-top:4px}
+.rp-grid .type-bar span{display:block;width:40px;height:4px;border-radius:1px}
+.rp-grid .col-span-2{grid-column:span 2}
+
+.rp-moon{padding:16px;border-bottom:1px solid rgba(255,255,255,.08);flex-shrink:0}
+.rp-moon .head{color:rgba(255,255,255,.4);font-size:9px;font-family:'Space Mono',monospace;letter-spacing:.2em;margin-bottom:8px}
+.moon-row{display:flex;align-items:center;gap:12px}
+.moon-emoji{font-size:30px}
+.moon-info .name{font-size:12px;font-weight:500}
+.moon-info .detail{color:rgba(255,255,255,.4);font-size:10px;font-family:'Space Mono',monospace}
+.observing-row{display:flex;align-items:center;gap:8px;margin-top:8px}
+.observing-dot{width:8px;height:8px;border-radius:50%}
+.observing-label{font-size:10px;font-family:'Space Mono',monospace}
+
+.rp-section{padding:16px;flex-shrink:0}
+.rp-section .head{color:rgba(255,255,255,.4);font-size:9px;font-family:'Space Mono',monospace;letter-spacing:.25em;margin-bottom:8px;text-align:center}
+.rp-section.bordered{border-bottom:1px solid rgba(255,255,255,.08)}
+.rp-section.bordered-top{border-top:1px solid rgba(255,255,255,.08)}
+
+.export-btn{width:100%;padding:8px;border:1px solid rgba(255,255,255,.08);background:none;color:rgba(255,255,255,.4);font-size:10px;font-family:'Space Mono',monospace;letter-spacing:.1em;cursor:pointer;transition:all .2s}
+.export-btn:hover{color:#fff;border-color:rgba(255,255,255,.2)}
+
+.rec-block{margin-bottom:8px}
+.rec-block .rec-label{color:#FFB300;font-size:9px;font-family:'Space Mono',monospace;letter-spacing:.1em;display:block;margin-bottom:2px}
+.rec-block p{color:rgba(255,255,255,.4);font-size:10px;line-height:1.5}
+.notes-text{color:rgba(255,255,255,.4);font-size:11px;line-height:1.5}
+
+/* Compare panel */
+.compare-panel{width:360px;border-left:1px solid rgba(160,206,255,.2);flex-shrink:0;display:none;flex-direction:column;overflow-y:auto;background:rgba(13,18,34,.78);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 36px rgba(255,119,199,.16)}
+.compare-panel.show{display:flex}
+.cp-header{padding:12px;border-bottom:1px solid rgba(255,255,255,.08);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.cp-header span{font-size:10px;letter-spacing:.2em;font-family:'Space Mono',monospace}
+.cp-city{padding:20px;border-bottom:1px solid rgba(255,255,255,.08)}
+.cp-city .name{font-size:12px;font-weight:500;margin-bottom:4px}
+.cp-city .best-tag{font-size:9px;font-family:'Space Mono',monospace;color:#FFB300;margin-left:4px}
+.cp-stats{display:flex;gap:16px;margin-bottom:12px}
+.cp-stats .stat .lbl{color:rgba(255,255,255,.4);font-size:9px;font-family:'Space Mono',monospace;display:block}
+.cp-stats .stat .v{color:#FFB300;font-family:'Space Mono',monospace;font-size:18px}
+.cp-stats .stat .v2{color:#fff;font-family:'Space Mono',monospace;font-size:14px}
+
+/* Loading dots */
+.loading-dots{display:flex;align-items:center;justify-content:center;gap:6px;height:280px}
+.loading-dots span{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.5);animation:dotPulse .8s ease-in-out infinite}
+.loading-dots span:nth-child(2){animation-delay:.15s}
+.loading-dots span:nth-child(3){animation-delay:.3s}
+@keyframes dotPulse{0%,100%{opacity:.2;transform:scale(.8)}50%{opacity:1;transform:scale(1.2)}}
+
+/* Keyboard hints */
+.kbd-hints{position:fixed;bottom:40px;right:12px;display:flex;flex-direction:column;gap:2px;opacity:.3;z-index:500;pointer-events:none;transition:opacity .3s}
+.kbd-hints:hover{opacity:.6}
+.kbd-hint{display:flex;align-items:center;gap:6px}
+.kbd-hint .key{font-size:9px;font-family:'Space Mono',monospace;border:1px solid rgba(255,255,255,.15);padding:2px 4px;line-height:1}
+.kbd-hint .desc{color:rgba(255,255,255,.4);font-size:9px;font-family:'Space Mono',monospace}
+
+footer{height:28px;border-top:1px solid rgba(255,255,255,.1);display:flex;align-items:center;padding:0 16px;flex-shrink:0}
+footer .data{color:rgba(255,255,255,.68);font-size:9px;font-family:'Space Mono',monospace;letter-spacing:.05em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+footer .count{margin-left:auto;color:rgba(255,255,255,.2);font-size:9px;font-family:'Space Mono',monospace;flex-shrink:0}
+
+/* Animations */
+@keyframes slideInRight{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+@keyframes slideInBottom{from{transform:translateY(100%);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes slideInLeft{from{transform:translateX(-100%);opacity:0}to{transform:translateX(0);opacity:1}}
+
+/* Mobile */
+.hamburger{display:none;margin-right:12px;flex-direction:column;gap:3px;background:none;border:none;cursor:pointer;padding:4px}
+.hamburger span{display:block;width:16px;height:1.5px;background:#fff}
+.mobile-overlay{display:none;position:fixed;top:0;right:0;bottom:0;left:0;z-index:500;min-height:100dvh}
+.mobile-overlay.show{display:flex}
+.mobile-overlay .backdrop{flex:1;background:rgba(0,0,0,.5)}
+.mobile-sidebar{width:280px;background:#000;border-right:1px solid rgba(255,255,255,.1);height:100%;animation:slideInLeft .2s ease-out forwards;display:flex;flex-direction:column;overflow:hidden}
+
+@media(max-width:767px){
+  .hamburger{display:flex}
+  .left-panel{display:none}
+  .right-panel.show{position:fixed;left:0;right:0;bottom:0;top:auto;width:100%;max-height:70vh;border-left:none;border-top:1px solid rgba(255,255,255,.1);z-index:600;animation:slideInBottom .2s ease-out}
+  .compare-panel.show{position:fixed;top:12px;right:8px;bottom:8px;left:8px;width:auto;max-height:none;border:none;border-radius:28px;z-index:700;animation:slideInBottom .22s ease-out;box-shadow:0 16px 48px rgba(0,0,0,.45)}
+  .kbd-hints{display:none}
+  footer .count{display:none}
+  header .tech-label{display:none}
+}
+
+:root{
+  --sg-neon:#8ec5ff;
+  --sg-neon-warm:#ff8ec6;
+  --sg-surface:rgba(19,26,46,.62);
+  --sg-border:rgba(171,212,255,.24);
+  --sg-ok:hsl(142,71%,45%);
+  --sg-fair:hsl(45,93%,58%);
+  --sg-bad:hsl(0,72%,50%);
+}
+header,footer,.left-panel,.top5,.filters,.favorites,.rp-grid,.rp-moon,.rp-section.bordered,.cp-header,.cp-city{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+header,footer,.left-panel{background:var(--sg-surface);border-color:var(--sg-border)}
+.city-row{height:64px;padding:0 16px;gap:14px}
+.city-name{font-size:13px}
+.city-meta,.city-bortle,.rp-grid .val-amber,.rp-grid .val,.cp-stats .stat .v,.cp-stats .stat .v2,header .title,header .tag,footer .data,footer .count{font-family:'JetBrains Mono',monospace}
+.city-dot{box-shadow:0 0 12px currentColor}
+.filter-chip.active,.sort-dist.active,.rp-btn:hover{box-shadow:0 0 18px rgba(142,197,255,.35)}
+.top5 .chip,.filter-chip,.sort-dist,.rp-btn,.export-btn{border-radius:12px}
+.rp-btn.active-star{color:#ffd46b;border-color:rgba(255,212,107,.6);box-shadow:0 0 18px rgba(255,212,107,.35)}
+:focus-visible{outline:2px solid #8ec5ff;outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.city-row,.chip,.filter-chip,.sort-dist,.fav-chip,.rp-btn,.export-btn,.lang-btn{min-height:36px}
+.city-row{transition:background .15s,transform .2s,opacity .2s}
+.city-row:hover{transform:translateY(-1px)}
+.right-panel,.compare-panel{will-change:transform,opacity;animation:fadeSlideIn .22s ease-out}
+@keyframes fadeSlideIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:rgba(7,12,24,.96);border:1px solid rgba(142,197,255,.45);color:#e8f3ff;padding:10px 12px;border-radius:12px;z-index:1200;display:flex;align-items:center;gap:8px;max-width:min(90vw,520px)}
+.toast button{border:1px solid rgba(142,197,255,.45);background:transparent;color:#e8f3ff;padding:6px 10px;border-radius:10px;cursor:pointer}
+.share-btn{font-size:9px;font-family:'Space Mono',monospace;padding:4px 8px;border:1px solid rgba(142,197,255,.35);background:rgba(142,197,255,.08);color:#d9ecff;border-radius:10px;cursor:pointer}
+.share-btn:hover{border-color:rgba(142,197,255,.6)}
+.weather-row.loading{opacity:.7}
+@supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
+  header,footer,.left-panel,.right-panel,.compare-panel,.top5,.filters,.favorites,.rp-grid,.rp-moon,.rp-section.bordered,.cp-header,.cp-city{background:rgba(10,15,29,.94)!important}
+}
+
+
+.data-quality{padding:8px 12px;border-top:1px solid rgba(255,255,255,.08);color:rgba(255,255,255,.7);font-size:10px;font-family:'Space Mono',monospace;line-height:1.4}
+.data-quality a{color:#8ec5ff}
+.tour-overlay{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(3,6,12,.82);z-index:1300;display:none;align-items:center;justify-content:center;padding:16px}
+.tour-overlay.show{display:flex}
+.tour-card{max-width:480px;background:rgba(10,16,31,.95);border:1px solid rgba(142,197,255,.35);border-radius:16px;padding:16px}
+.tour-title{font-size:14px;font-weight:600;margin-bottom:8px}
+.tour-text{font-size:12px;color:rgba(255,255,255,.78);line-height:1.5;margin-bottom:12px}
+.tour-actions{display:flex;gap:8px;justify-content:flex-end}
+.tour-btn{padding:7px 12px;border-radius:10px;border:1px solid rgba(142,197,255,.4);background:transparent;color:#e6f3ff;cursor:pointer}
+.weather-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;background:rgba(142,197,255,.08);border:1px solid rgba(142,197,255,.25);padding:8px 10px;border-radius:10px}
+.weather-pill{font-size:10px;color:#d3e8ff}
+.skeleton{position:relative;overflow:hidden;background:rgba(255,255,255,.04)}
+.skeleton::after{content:"";position:absolute;top:0;left:-120%;width:120%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.08),transparent);animation:skeletonMove 1.2s infinite}
+@keyframes skeletonMove{to{left:120%}}
+
+</style>
+</head>
+<body>
+
+<!-- SPLASH SCREEN -->
+<div id="splash">
+  <canvas id="splash-canvas"></canvas>
+  <div class="content">
+    <h1>SKYGLOW</h1>
+    <p class="sub" id="splash-sub">Световое загрязнение · Data Hub</p>
+    <button class="enter-btn" id="enter-btn" aria-label="Start SkyGlow exploration">НАЧАТЬ ИССЛЕДОВАНИЕ</button>
+    <p class="tech">VIIRS · BORTLE · SQM · 2024</p>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <header>
+    <button class="hamburger" id="hamburger" aria-label="Меню">
+      <span></span><span></span><span></span>
+    </button>
+    <span class="title">SKYGLOW</span>
+    <span class="tag" id="header-tag">· DATA HUB</span>
+    <div class="right">
+      <button class="lang-btn active" data-lang="ru">ru</button>
+      <button class="lang-btn" data-lang="en">en</button>
+      <button class="lang-btn" data-lang="kz">kz</button>
+      <button class="share-btn" id="share-view-btn" aria-label="Share current view">Share</button><span class="tech-label">VIIRS · BORTLE · SQM</span>
+    </div>
+  </header>
+
+  <div class="main">
+    <!-- Left panel (desktop) -->
+    <div class="left-panel" id="left-panel">
+      <div class="top5">
+        <span class="label" id="top5-label">🏆 ТЁМНОЕ НЕБО · ТОП-5</span>
+        <div class="row" id="top5-row"></div>
+      </div>
+      <div class="favorites">
+        <span class="label" id="favorites-label">FAVORITES</span>
+        <div class="favorites-row" id="favorites-row"></div>
+      </div>
+      <div class="filters">
+        <div class="head">
+          <span class="t" id="cities-label">ГОРОДА</span>
+          <span class="c" id="cities-count"></span>
+        </div>
+        <div class="filter-chips" id="filter-chips"></div>
+        <input type="text" class="search-input" id="search-input" placeholder="Поиск города...">
+        <div class="search-hint" id="search-hint"></div>
+      </div>
+      <div class="city-list" id="city-list"></div>
+    </div>
+
+    <!-- Map -->
+    <div class="map-area">
+      <div id="map"></div>
+    </div>
+
+    <!-- Right detail panel -->
+    <div class="right-panel" id="right-panel"></div>
+
+    <!-- Compare panel -->
+    <div class="compare-panel" id="compare-panel"></div>
+  </div>
+
+  <footer>
+    <span class="data" id="footer-data">Data: VIIRS 2024 · Globe at Night · Light Pollution Map · Bortle Scale · Сделано для астрономов Казахстана</span>
+    <span class="count" id="footer-count"></span>
+  </footer>
+  <div class="data-quality" id="data-quality">VIIRS 2024 · Coverage: major KZ cities + dark-sky locations · Method: measured/estimated.</div>
+
+  <div class="kbd-hints" id="kbd-hints"></div>
+</div>
+
+<!-- Mobile overlay -->
+<div class="mobile-overlay" id="mobile-overlay">
+  <div class="mobile-sidebar" id="mobile-sidebar"></div>
+  <div class="backdrop" id="mobile-backdrop"></div>
+</div>
+<div id="toast-root" aria-live="polite" aria-atomic="true"></div>
+<div id="sr-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+<div class="tour-overlay" id="tour-overlay" aria-modal="true" role="dialog" aria-label="SkyGlow onboarding"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+<script>
+// ===== DATA =====
+
+const citiesData = [
+  // BAD (Bortle 7-9)
+  {name_ru:"Алматы",name_en:"Almaty",lat:43.24,lng:76.95,bortle:8,sqm:18.0,type:"bad",color:"red",starDensity:0.15,estimate:false,sqmHistory:[18.5,18.4,18.3,18.2,18.1,18.0],notes:"Крупнейший город, сильное световое загрязнение."},
+  {name_ru:"Астана",name_en:"Astana",lat:51.13,lng:71.43,bortle:8,sqm:18.2,type:"bad",color:"red",starDensity:0.18,estimate:false,sqmHistory:[18.7,18.6,18.5,18.4,18.3,18.2],notes:"Столица, масштабная ночная подсветка."},
+  {name_ru:"Шымкент",name_en:"Shymkent",lat:42.32,lng:69.60,bortle:7,sqm:18.8,type:"bad",color:"red",starDensity:0.25,estimate:false,sqmHistory:[19.2,19.1,19.0,18.9,18.8,18.8],notes:"Третий по величине город."},
+  {name_ru:"Караганда",name_en:"Karaganda",lat:49.80,lng:73.10,bortle:7,sqm:19.0,type:"bad",color:"red",starDensity:0.28,estimate:false,sqmHistory:[19.3,19.2,19.1,19.1,19.0,19.0],notes:"Промышленный центр."},
+  {name_ru:"Актобе",name_en:"Aktobe",lat:50.28,lng:57.17,bortle:7,sqm:19.2,type:"bad",color:"red",starDensity:0.30,estimate:true,sqmHistory:[19.5,19.4,19.3,19.3,19.2,19.2],notes:"Оценка на основе VIIRS."},
+  {name_ru:"Атырау",name_en:"Atyrau",lat:47.10,lng:51.92,bortle:7,sqm:19.1,type:"bad",color:"red",starDensity:0.28,estimate:true,sqmHistory:[19.5,19.4,19.3,19.2,19.1,19.1],notes:"Нефтегазовая инфраструктура."},
+  {name_ru:"Мангистау (Жанаозен)",name_en:"Zhanaozen",lat:43.35,lng:52.86,bortle:7,sqm:19.3,type:"bad",color:"red",starDensity:0.30,estimate:true,sqmHistory:[19.6,19.5,19.4,19.4,19.3,19.3],notes:"Нефтяной город, факелы."},
+  {name_ru:"Темиртау",name_en:"Temirtau",lat:50.05,lng:72.96,bortle:7,sqm:19.1,type:"bad",color:"red",starDensity:0.27,estimate:true,sqmHistory:[19.4,19.3,19.2,19.2,19.1,19.1],notes:"Металлургический комбинат."},
+  {name_ru:"Экибастуз",name_en:"Ekibastuz",lat:51.73,lng:75.32,bortle:7,sqm:19.2,type:"bad",color:"red",starDensity:0.29,estimate:true,sqmHistory:[19.5,19.4,19.3,19.3,19.2,19.2],notes:"Угольный бассейн."},
+
+  // MODERATE (Bortle 4-6)
+  {name_ru:"Павлодар",name_en:"Pavlodar",lat:52.29,lng:76.95,bortle:6,sqm:19.8,type:"moderate",color:"yellow",starDensity:0.55,estimate:true,sqmHistory:[20.0,19.9,19.9,19.8,19.8,19.8],notes:"Средний город."},
+  {name_ru:"Усть-Каменогорск",name_en:"Ust-Kamenogorsk",lat:49.95,lng:82.61,bortle:6,sqm:19.7,type:"moderate",color:"yellow",starDensity:0.52,estimate:true,sqmHistory:[19.9,19.8,19.8,19.7,19.7,19.7],notes:"Промышленный город в горах."},
+  {name_ru:"Семей",name_en:"Semey",lat:50.41,lng:80.23,bortle:6,sqm:19.9,type:"moderate",color:"yellow",starDensity:0.58,estimate:true,sqmHistory:[20.1,20.0,20.0,19.9,19.9,19.9],notes:"Средний город ~350к."},
+  {name_ru:"Костанай",name_en:"Kostanay",lat:53.21,lng:63.63,bortle:6,sqm:20.0,type:"moderate",color:"yellow",starDensity:0.60,estimate:true,sqmHistory:[20.2,20.1,20.1,20.0,20.0,20.0],notes:"Областной центр ~250к."},
+  {name_ru:"Петропавловск",name_en:"Petropavlovsk",lat:54.87,lng:69.15,bortle:5,sqm:20.2,type:"moderate",color:"yellow",starDensity:0.62,estimate:true,sqmHistory:[20.4,20.3,20.3,20.2,20.2,20.2],notes:"Северный город ~220к."},
+  {name_ru:"Тараз",name_en:"Taraz",lat:42.90,lng:71.37,bortle:6,sqm:19.8,type:"moderate",color:"yellow",starDensity:0.55,estimate:true,sqmHistory:[20.1,20.0,19.9,19.9,19.8,19.8],notes:"Южный город ~360к."},
+  {name_ru:"Кызылорда",name_en:"Kyzylorda",lat:44.85,lng:65.51,bortle:5,sqm:20.3,type:"moderate",color:"yellow",starDensity:0.63,estimate:true,sqmHistory:[20.5,20.4,20.4,20.3,20.3,20.3],notes:"Город ~300к на р. Сырдарья."},
+  {name_ru:"Туркестан",name_en:"Turkestan",lat:43.30,lng:68.25,bortle:5,sqm:20.5,type:"moderate",color:"yellow",starDensity:0.65,estimate:true,sqmHistory:[20.9,20.8,20.7,20.6,20.5,20.5],notes:"Исторический город."},
+  {name_ru:"Талдыкорган",name_en:"Taldykorgan",lat:45.02,lng:78.37,bortle:5,sqm:20.4,type:"moderate",color:"yellow",starDensity:0.64,estimate:true,sqmHistory:[20.6,20.5,20.5,20.4,20.4,20.4],notes:"Небольшой областной центр."},
+  {name_ru:"Кокшетау",name_en:"Kokshetau",lat:53.28,lng:69.39,bortle:5,sqm:20.5,type:"moderate",color:"yellow",starDensity:0.66,estimate:true,sqmHistory:[20.7,20.6,20.6,20.5,20.5,20.5],notes:"Город ~150к."},
+  {name_ru:"Актау",name_en:"Aktau",lat:43.65,lng:51.15,bortle:5,sqm:20.3,type:"moderate",color:"yellow",starDensity:0.62,estimate:true,sqmHistory:[20.6,20.5,20.4,20.4,20.3,20.3],notes:"Прибрежный город ~190к."},
+  {name_ru:"Рудный",name_en:"Rudny",lat:52.97,lng:63.13,bortle:6,sqm:19.9,type:"moderate",color:"yellow",starDensity:0.57,estimate:true,sqmHistory:[20.1,20.0,20.0,19.9,19.9,19.9],notes:"Горнодобывающий город ~120к."},
+  {name_ru:"Жезказган",name_en:"Zhezkazgan",lat:47.80,lng:67.71,bortle:5,sqm:20.4,type:"moderate",color:"yellow",starDensity:0.63,estimate:true,sqmHistory:[20.6,20.5,20.5,20.4,20.4,20.4],notes:"Город ~90к, удалён от крупных центров."},
+  {name_ru:"Балхаш",name_en:"Balkhash",lat:46.85,lng:74.95,bortle:5,sqm:20.5,type:"moderate",color:"yellow",starDensity:0.65,estimate:true,sqmHistory:[20.7,20.6,20.6,20.5,20.5,20.5],notes:"Город на берегу озера Балхаш."},
+  {name_ru:"Степногорск",name_en:"Stepnogorsk",lat:52.35,lng:71.89,bortle:5,sqm:20.6,type:"moderate",color:"yellow",starDensity:0.66,estimate:true,sqmHistory:[20.7,20.7,20.6,20.6,20.6,20.6],notes:"Закрытый город ~60к."},
+  {name_ru:"Сатпаев",name_en:"Satpayev",lat:47.90,lng:67.53,bortle:5,sqm:20.5,type:"moderate",color:"yellow",starDensity:0.64,estimate:true,sqmHistory:[20.6,20.6,20.5,20.5,20.5,20.5],notes:"Горнорудный город."},
+  {name_ru:"Аральск",name_en:"Aralsk",lat:46.79,lng:61.66,bortle:4,sqm:20.8,type:"moderate",color:"yellow",starDensity:0.68,estimate:true,sqmHistory:[20.8,20.8,20.8,20.8,20.8,20.8],notes:"Бывший порт на Аральском море."},
+  {name_ru:"Байконыр",name_en:"Baikonur",lat:45.62,lng:63.32,bortle:4,sqm:20.7,type:"moderate",color:"yellow",starDensity:0.67,estimate:true,sqmHistory:[20.8,20.8,20.7,20.7,20.7,20.7],notes:"Космодром Байконур."},
+  {name_ru:"Риддер",name_en:"Ridder",lat:50.35,lng:83.51,bortle:4,sqm:20.9,type:"moderate",color:"yellow",starDensity:0.69,estimate:true,sqmHistory:[21.0,20.9,20.9,20.9,20.9,20.9],notes:"Город в горах Алтая ~50к."},
+  {name_ru:"Каскелен",name_en:"Kaskelen",lat:43.20,lng:76.62,bortle:6,sqm:19.5,type:"moderate",color:"yellow",starDensity:0.53,estimate:true,sqmHistory:[20.0,19.8,19.7,19.6,19.5,19.5],notes:"Спутник Алматы."},
+  {name_ru:"Капшагай",name_en:"Kapshagay",lat:43.88,lng:77.07,bortle:5,sqm:20.1,type:"moderate",color:"yellow",starDensity:0.61,estimate:true,sqmHistory:[20.5,20.4,20.3,20.2,20.1,20.1],notes:"Город у водохранилища."},
+
+  // GOOD (Bortle 1-3)
+  {name_ru:"Баянаул",name_en:"Bayanaul",lat:50.79,lng:75.70,bortle:3,sqm:21.5,type:"good",color:"green",starDensity:0.92,estimate:true,sqmHistory:[21.5,21.5,21.5,21.5,21.5,21.5],notes:"Нацпарк Баянаул. Млечный Путь виден."},
+  {name_ru:"Мангистау (плато Устюрт)",name_en:"Ustyurt Plateau",lat:43.50,lng:53.80,bortle:2,sqm:21.8,type:"good",color:"green",starDensity:0.96,estimate:true,sqmHistory:[21.8,21.8,21.8,21.8,21.8,21.8],notes:"Удалённое плато. Одно из лучших мест."},
+  {name_ru:"Алтын-Эмель",name_en:"Altyn-Emel",lat:43.85,lng:78.50,bortle:2,sqm:21.7,type:"good",color:"green",starDensity:0.95,estimate:true,sqmHistory:[21.7,21.7,21.7,21.7,21.7,21.7],notes:"Нацпарк, превосходные условия."},
+  {name_ru:"Саяк",name_en:"Sayak",lat:46.80,lng:73.40,bortle:2,sqm:21.9,type:"good",color:"green",starDensity:0.97,estimate:true,sqmHistory:[21.9,21.9,21.9,21.9,21.9,21.9],notes:"Заброшенный посёлок. Почти нулевая засветка."},
+  {name_ru:"Бурабай",name_en:"Burabay",lat:52.99,lng:70.31,bortle:3,sqm:21.4,type:"good",color:"green",starDensity:0.91,estimate:true,sqmHistory:[21.5,21.5,21.4,21.4,21.4,21.4],notes:"Курортная зона."},
+  {name_ru:"Большое Алматинское озеро",name_en:"Big Almaty Lake",lat:43.05,lng:76.99,bortle:3,sqm:21.3,type:"good",color:"green",starDensity:0.90,estimate:true,sqmHistory:[21.4,21.4,21.3,21.3,21.3,21.3],notes:"Горное озеро ~2500м."},
+  {name_ru:"Чарынский каньон",name_en:"Charyn Canyon",lat:43.35,lng:79.08,bortle:2,sqm:21.7,type:"good",color:"green",starDensity:0.95,estimate:true,sqmHistory:[21.7,21.7,21.7,21.7,21.7,21.7],notes:"Нацпарк, каньон усиливает изоляцию."},
+  {name_ru:"Кольсайские озёра",name_en:"Kolsai Lakes",lat:42.98,lng:78.33,bortle:2,sqm:21.8,type:"good",color:"green",starDensity:0.96,estimate:true,sqmHistory:[21.8,21.8,21.8,21.8,21.8,21.8],notes:"Горные озёра 1800–2700м."},
+  {name_ru:"Медео (горы)",name_en:"Medeu Mountains",lat:43.16,lng:77.06,bortle:3,sqm:21.2,type:"good",color:"green",starDensity:0.89,estimate:true,sqmHistory:[21.4,21.3,21.3,21.2,21.2,21.2],notes:"Горы экранируют засветку Алматы."},
+  {name_ru:"Каратау",name_en:"Karatau Range",lat:43.70,lng:68.80,bortle:2,sqm:21.6,type:"good",color:"green",starDensity:0.94,estimate:true,sqmHistory:[21.6,21.6,21.6,21.6,21.6,21.6],notes:"Горный хребет, отличные условия."},
+  {name_ru:"Бектау-Ата",name_en:"Bektau-Ata",lat:47.35,lng:75.57,bortle:2,sqm:21.7,type:"good",color:"green",starDensity:0.95,estimate:true,sqmHistory:[21.7,21.7,21.7,21.7,21.7,21.7],notes:"Горный массив в Бетпак-Дале."},
+  {name_ru:"Улытау",name_en:"Ulytau",lat:48.67,lng:66.95,bortle:2,sqm:21.8,type:"good",color:"green",starDensity:0.96,estimate:true,sqmHistory:[21.8,21.8,21.8,21.8,21.8,21.8],notes:"Священные горы, удалённость."},
+  {name_ru:"Каркаралы",name_en:"Karkaraly",lat:49.41,lng:75.53,bortle:3,sqm:21.4,type:"good",color:"green",starDensity:0.91,estimate:true,sqmHistory:[21.5,21.5,21.4,21.4,21.4,21.4],notes:"Нацпарк Каркаралы."},
+  {name_ru:"Аксу-Жабаглы",name_en:"Aksu-Zhabagly",lat:42.40,lng:70.58,bortle:2,sqm:21.7,type:"good",color:"green",starDensity:0.95,estimate:true,sqmHistory:[21.7,21.7,21.7,21.7,21.7,21.7],notes:"Старейший заповедник."},
+  {name_ru:"Иле-Алатау (глубина)",name_en:"Ile-Alatau Deep",lat:43.00,lng:77.30,bortle:1,sqm:22.0,type:"good",color:"green",starDensity:1.0,estimate:true,sqmHistory:[22.0,22.0,22.0,22.0,22.0,22.0],notes:"Глубокие ущелья 3000м+. Абсолютно тёмное небо."},
+];
+
+const topDarkSky = [...citiesData].filter(c=>c.type==="good").sort((a,b)=>a.bortle-b.bortle||b.sqm-a.sqm).slice(0,5);
+const bestCity = topDarkSky[0];
+
+// ===== I18N =====
+const T = {
+  "app.title":{ru:"SKYGLOW",en:"SKYGLOW",kz:"SKYGLOW"},
+  "app.subtitle":{ru:"Световое загрязнение · Data Hub",en:"Light Pollution · Data Hub",kz:"Жарық ластануы · Data Hub"},
+  "app.enter":{ru:"НАЧАТЬ ИССЛЕДОВАНИЕ",en:"START EXPLORING",kz:"ЗЕРТТЕУДІ БАСТАУ"},
+  "app.data_hub":{ru:"· DATA HUB",en:"· DATA HUB",kz:"· DATA HUB"},
+  "panel.top5":{ru:"ТЁМНОЕ НЕБО · ТОП-5",en:"DARK SKY · TOP-5",kz:"ҚАРАҢҒЫ АСПАН · ТОП-5"},
+  "panel.cities":{ru:"ГОРОДА",en:"CITIES",kz:"ҚАЛАЛАР"},
+  "filter.all":{ru:"Все",en:"All",kz:"Барлық"},
+  "filter.good":{ru:"Хорошо",en:"Good",kz:"Жақсы"},
+  "filter.moderate":{ru:"Удовл.",en:"Fair",kz:"Орташа"},
+  "filter.bad":{ru:"Плохо",en:"Poor",kz:"Нашар"},
+  "favorites.title":{ru:"ИЗБРАННОЕ",en:"FAVORITES",kz:"ТАҢДАУЛЫ"},
+  "favorites.empty":{ru:"Нет избранных локаций",en:"No favorite locations yet",kz:"Таңдаулы орындар жоқ"},
+  "search.placeholder":{ru:"Поиск города...",en:"Search city...",kz:"Қала іздеу..."},
+  "search.nearest_hint":{ru:"Nearest dark sky: {city} (Bortle {bortle})",en:"Nearest dark sky: {city} (Bortle {bortle})",kz:"Ең жақын қараңғы аспан: {city} (Bortle {bortle})"},
+  "detail.coords":{ru:"КООРДИНАТЫ",en:"COORDINATES",kz:"КООРДИНАТТАР"},
+  "detail.pollution":{ru:"ЗАГРЯЗНЕНИЕ",en:"POLLUTION",kz:"ЛАСТАНУ"},
+  "detail.density":{ru:"ПЛОТНОСТЬ",en:"DENSITY",kz:"ТЫҒЫЗДЫҚ"},
+  "detail.source":{ru:"ИСТОЧНИК",en:"SOURCE",kz:"ДЕРЕККӨЗ"},
+  "detail.estimate":{ru:"Оценка",en:"Estimate",kz:"Бағалау"},
+  "detail.measured":{ru:"Измерение",en:"Measured",kz:"Өлшенген"},
+  "detail.sky_sim":{ru:"СИМУЛЯЦИЯ НЕБА",en:"SKY SIMULATION",kz:"АСПАН СИМУЛЯЦИЯСЫ"},
+  "detail.sqm_trend":{ru:"ТРЕНД SQM 2020–2025",en:"SQM TREND 2020–2025",kz:"SQM ТРЕНД 2020–2025"},
+  "detail.save":{ru:"СОХРАНИТЬ СНИМОК НЕБА",en:"SAVE SKY SNAPSHOT",kz:"АСПАН СУРЕТІН САҚТАУ"},
+  "detail.note":{ru:"ПРИМЕЧАНИЕ",en:"NOTE",kz:"ЕСКЕРТУ"},
+  "detail.moon":{ru:"ЛУНА СЕГОДНЯ",en:"MOON TODAY",kz:"АЙ БҮГІН"},
+  "detail.next_new":{ru:"След. новолуние",en:"Next new moon",kz:"Келесі жаңа ай"},
+  "detail.observing":{ru:"УСЛОВИЯ НАБЛЮДЕНИЯ",en:"OBSERVING CONDITIONS",kz:"БАҚЫЛАУ ЖАҒДАЙЛАРЫ"},
+  "detail.recommend":{ru:"РЕКОМЕНДАЦИИ",en:"RECOMMENDATIONS",kz:"ҰСЫНЫСТАР"},
+  "detail.distance":{ru:"РАССТОЯНИЕ",en:"DISTANCE",kz:"ҚАШЫҚТЫҚ"},
+  "compare.title":{ru:"СРАВНЕНИЕ",en:"COMPARE",kz:"САЛЫСТЫРУ"},
+  "compare.best":{ru:"ЛУЧШИЙ",en:"BEST",kz:"ҮЗДІК"},
+  "type.good":{ru:"Хорошо",en:"Good",kz:"Жақсы"},
+  "type.moderate":{ru:"Удовлетворительно",en:"Fair",kz:"Орташа"},
+  "type.bad":{ru:"Плохо",en:"Poor",kz:"Нашар"},
+  "no_results":{ru:"НЕТ РЕЗУЛЬТАТОВ",en:"NO RESULTS",kz:"НӘТИЖЕ ЖОҚ"},
+  "locations":{ru:"ЛОКАЦИЙ",en:"LOCATIONS",kz:"ОРЫН"},
+  "footer.data":{ru:"Data: VIIRS 2024 · Globe at Night · Light Pollution Map · Bortle Scale · Сделано для астрономов Казахстана",en:"Data: VIIRS 2024 · Globe at Night · Light Pollution Map · Bortle Scale · Made for astronomers of Kazakhstan",kz:"Data: VIIRS 2024 · Globe at Night · Light Pollution Map · Bortle Scale · Қазақстан астрономдары үшін жасалған"},
+  "kbd.center":{ru:"Центрировать",en:"Center",kz:"Ортаға"},
+  "kbd.close":{ru:"Закрыть",en:"Close",kz:"Жабу"},
+  "kbd.filter":{ru:"Фильтр",en:"Filter",kz:"Сүзгі"},
+  "moon.new":{ru:"Новолуние",en:"New moon",kz:"Жаңа ай"},
+  "moon.waxing_crescent":{ru:"Растущий серп",en:"Waxing crescent",kz:"Өсіп келе жатқан жарты ай"},
+  "moon.first_quarter":{ru:"Первая четверть",en:"First quarter",kz:"Бірінші ширек"},
+  "moon.waxing_gibbous":{ru:"Растущая луна",en:"Waxing gibbous",kz:"Өсіп келе жатқан ай"},
+  "moon.full":{ru:"Полнолуние",en:"Full moon",kz:"Толған ай"},
+  "moon.waning_gibbous":{ru:"Убывающая луна",en:"Waning gibbous",kz:"Кеміп келе жатқан ай"},
+  "moon.last_quarter":{ru:"Последняя четверть",en:"Last quarter",kz:"Соңғы ширек"},
+  "moon.waning_crescent":{ru:"Убывающий серп",en:"Waning crescent",kz:"Кеміп келе жатқан жарты ай"},
+  "obs.excellent":{ru:"Отличные условия",en:"Excellent conditions",kz:"Тамаша жағдайлар"},
+  "obs.good":{ru:"Хорошие условия",en:"Good conditions",kz:"Жақсы жағдайлар"},
+  "obs.fair":{ru:"Средние условия",en:"Fair conditions",kz:"Орташа жағдайлар"},
+  "obs.poor":{ru:"Плохие условия",en:"Poor conditions",kz:"Нашар жағдайлар"},
+  "export.not_ready":{ru:"Снимок ещё не готов, подождите…",en:"Snapshot not ready yet, please wait…",kz:"Сурет дайын емес, күтіңіз…"},
+  "layers.default_dark":{ru:"Default Dark",en:"Default Dark",kz:"Default Dark"},
+  "layers.satellite":{ru:"Satellite",en:"Satellite",kz:"Satellite"},
+  "layers.atlas":{ru:"Atlas",en:"Atlas",kz:"Atlas"},
+  "tour.title":{ru:"Быстрый старт",en:"Quick start",kz:"Жылдам бастау"},
+  "tour.step1":{ru:"1) Выберите фильтр и город слева",en:"1) Pick filter and city on the left",kz:"1) Сол жақтан сүзгі мен қаланы таңдаңыз"},
+  "tour.step2":{ru:"2) Сравните место с лучшим небом",en:"2) Compare with the best dark-sky spot",kz:"2) Ең жақсы аспан орнымен салыстырыңыз"},
+  "tour.step3":{ru:"3) Экспортируйте снимок и поделитесь ссылкой",en:"3) Export snapshot and share link",kz:"3) Суретті экспорттап, сілтемемен бөлісіңіз"},
+  "tour.start":{ru:"Начать",en:"Start",kz:"Бастау"},
+  "tour.skip":{ru:"Пропустить",en:"Skip",kz:"Өткізу"},
+  "detail.weather":{ru:"ПОГОДА СЕЙЧАС",en:"WEATHER NOW",kz:"ҚАЗІРГІ АУА РАЙЫ"},
+  "detail.score":{ru:"SCORE",en:"SCORE",kz:"SCORE"},
+  "data.quality":{ru:"VIIRS 2024 · Покрытие: крупные города KZ + dark-sky локации · Метод: measured/estimated.",en:"VIIRS 2024 · Coverage: major KZ cities + dark-sky locations · Method: measured/estimated.",kz:"VIIRS 2024 · Қамту: ірі қалалар + dark-sky орындар · Әдіс: measured/estimated."},
+  "data.sources":{ru:"Источники",en:"Sources",kz:"Дереккөздер"},
+  "share.copied":{ru:"Ссылка скопирована",en:"Link copied",kz:"Сілтеме көшірілді"},
+  "share.failed":{ru:"Не удалось скопировать ссылку",en:"Could not copy link",kz:"Сілтемені көшіру мүмкін болмады"},
+  "weather.live":{ru:"Live",en:"Live",kz:"Live"},
+  "weather.fallback":{ru:"Estimate",en:"Estimate",kz:"Estimate"},
+};
+let currentLang = "ru";
+function tr(key){ return T[key]?.[currentLang] ?? key; }
+function trf(key,vars={}){
+  return Object.entries(vars).reduce((acc,[name,value])=>acc.replaceAll(`{${name}}`,value),tr(key));
+}
+function sanitizeText(value){
+  return String(value ?? "").replace(/[\u0000-\u001F\u007F<>]/g, "").trim();
+}
+function sanitizeQuery(value){
+  return sanitizeText(value).toLowerCase().slice(0,64);
+}
+function createEl(tag,className,text){
+  const el=document.createElement(tag);
+  if(className)el.className=className;
+  if(text!==undefined)el.textContent=text;
+  return el;
+}
+function makeSvgIcon(pathD,viewBox="0 0 24 24"){
+  return `<svg width="14" height="14" viewBox="${viewBox}" fill="none" aria-hidden="true" focusable="false"><path d="${pathD}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+
+// ===== MOON =====
+const SYNODIC = 29.53058868;
+const KNOWN_NM = new Date("2000-01-06T18:14:00Z").getTime();
+function moonAge(d=new Date()){const diff=d.getTime()-KNOWN_NM;const days=diff/864e5;return((days%SYNODIC)+SYNODIC)%SYNODIC;}
+function moonPhase(d=new Date()){
+  const age=moonAge(d);
+  const illum=(1-Math.cos(age/SYNODIC*2*Math.PI))/2;
+  let key,emoji;
+  if(age<1.85){key="moon.new";emoji="🌑";}
+  else if(age<7.38){key="moon.waxing_crescent";emoji="🌒";}
+  else if(age<9.23){key="moon.first_quarter";emoji="🌓";}
+  else if(age<13.77){key="moon.waxing_gibbous";emoji="🌔";}
+  else if(age<15.62){key="moon.full";emoji="🌕";}
+  else if(age<21.15){key="moon.waning_gibbous";emoji="🌖";}
+  else if(age<23){key="moon.last_quarter";emoji="🌗";}
+  else if(age<27.69){key="moon.waning_crescent";emoji="🌘";}
+  else{key="moon.new";emoji="🌑";}
+  return{age,illumination:illum,name:tr(key),emoji,key};
+}
+function nextNewMoon(from=new Date()){const age=moonAge(from);return new Date(from.getTime()+(SYNODIC-age)*864e5);}
+function observingQuality(illum){
+  let q;
+  if(illum<.1)q="excellent";
+  else if(illum<.35)q="good";
+  else if(illum<.7)q="fair";
+  else q="poor";
+  return{label:tr("obs."+q),quality:q};
+}
+
+// ===== RECOMMENDATIONS =====
+function getRecommendation(bortle){
+  if(bortle<=2)return{objects:"Deep-sky: туманности, галактики, звёздные скопления. Млечный Путь ярко виден. Зодиакальный свет.",equipment:"Любой телескоп. Бинокль 10×50. Астрофото без фильтров.",tips:"Идеальные условия. Дайте глазам 30+ мин на адаптацию."};
+  if(bortle===3)return{objects:"Deep-sky объекты хорошо видны. Млечный Путь структурирован. M31, M42, M13.",equipment:"Телескоп от 150мм. Бинокль 7×50/10×50. Астрофото с мягкими фильтрами.",tips:"Отличные условия. Светозащитный козырёк поможет."};
+  if(bortle<=5)return{objects:"Яркие deep-sky: M42, M31, M45, M13. Млечный Путь бледный. Планеты, двойные звёзды.",equipment:"Телескоп от 200мм. Фильтры UHC/OIII для туманностей.",tips:"Используйте фильтры. Избегайте направлений к городу."};
+  if(bortle<=7)return{objects:"Планеты, Луна, яркие скопления (Плеяды). M42 заметна.",equipment:"Телескоп от 250мм с GoTo. Фильтры CLS/UHC.",tips:"Сфокусируйтесь на планетах и Луне."};
+  return{objects:"Только Луна, планеты и самые яркие звёзды.",equipment:"Телескоп с GoTo + узкополосные фильтры. EAA/видеоастрономия.",tips:"Выезжайте за город!"};
+}
+
+// ===== GEOLOCATION =====
+let userLocation = null;
+function getUserLocation(){
+  return new Promise(resolve=>{
+    if(!navigator.geolocation){
+      showToast("Geolocation is not supported in this browser.");
+      resolve(null);
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      p=>resolve({lat:p.coords.latitude,lng:p.coords.longitude}),
+      ()=>{
+        showToast("Geolocation unavailable. You can try again.", [{
+          label:"Try again",
+          onClick:()=>getUserLocation().then(loc=>{userLocation=loc;renderCityList();setupSearchHint();}),
+          ariaLabel:"Try geolocation again"
+        }]);
+        resolve(null);
+      },
+      {timeout:5000,maximumAge:60000,enableHighAccuracy:false}
+    );
+  });
+}
+function distanceKm(lat1,lng1,lat2,lng2){
+  const R=6371,dLat=(lat2-lat1)*Math.PI/180,dLng=(lng2-lng1)*Math.PI/180;
+  const a=Math.sin(dLat/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+
+// ===== THEME TOKENS =====
+const THEME = {
+  stateColors: {
+    good: "hsl(142,71%,45%)",
+    moderate: "hsl(45,93%,58%)",
+    bad: "hsl(0,72%,50%)"
+  },
+  observingColors: {
+    excellent: "hsl(142,71%,45%)",
+    good: "hsl(142,50%,55%)",
+    fair: "hsl(45,93%,58%)",
+    poor: "hsl(0,72%,50%)"
+  },
+  markerStroke: "#eaf3ff"
+};
+
+// ===== APP STATE =====
+let selectedCity = null;
+let hoveredCity = null;
+let comparing = false;
+let currentFilter = "all";
+let searchQuery = "";
+let sortByDistance = false;
+let map = null;
+let markers = new Map();
+let splashAnim = 0;
+let tileLayers = {};
+let activeTileKey = "defaultDark";
+let favorites = [];
+const FAVORITES_KEY = "skyglow_favorites_v1";
+const panelState = { active: null };
+let lastFocusedElement = null;
+let mapVisible = true;
+let mapReady = false;
+let splashRunning = true;
+let mapObserver = null;
+let skyObservers = [];
+let focusTrapCleanup = null;
+const TOUR_KEY = "skyglow_tour_seen_v1";
+const weatherCache = new Map();
+// Detail-panel lifecycle helpers (declared early to avoid TDZ in async callbacks)
+let detailTimeouts = [];
+let stopSkyAnim = null;
+function clearDetailTimeouts(){detailTimeouts.forEach(clearTimeout);detailTimeouts=[];}
+function setActivePanel(panelName){
+  panelState.active = panelName;
+  const rightPanel = document.getElementById("right-panel");
+  const comparePanel = document.getElementById("compare-panel");
+  rightPanel.classList.toggle("show", panelName === "detail");
+  comparePanel.classList.toggle("show", panelName === "compare");
+}
+
+function setScrollLock(locked){
+  document.body.style.overflow = locked ? "hidden" : "";
+}
+function rememberFocus(el){
+  if(el && typeof el.focus==="function")lastFocusedElement = el;
+}
+function restoreFocus(){
+  if(lastFocusedElement && document.contains(lastFocusedElement)){
+    lastFocusedElement.focus();
+  }
+}
+function showToast(message, actions=[]){
+  const root = document.getElementById("toast-root");
+  if(!root)return;
+  const toast = createEl("div","toast");
+  toast.setAttribute("role","status");
+  toast.appendChild(createEl("span","",sanitizeText(message)));
+  actions.forEach(action=>{
+    const btn = createEl("button","",sanitizeText(action.label));
+    btn.type = "button";
+    btn.setAttribute("aria-label", sanitizeText(action.ariaLabel || action.label));
+    btn.addEventListener("click",()=>{ action.onClick?.(); toast.remove(); });
+    toast.appendChild(btn);
+  });
+  root.appendChild(toast);
+  setTimeout(()=>toast.remove(),4000);
+}
+function onActionKey(handler){
+  return (e)=>{
+    if(e.key==="Enter" || e.key===" "){
+      e.preventDefault();
+      handler();
+    }
+  };
+}
+
+
+function announce(message){
+  const live = document.getElementById("sr-live");
+  if(live)live.textContent = sanitizeText(message);
+}
+function trapFocus(container){
+  if(focusTrapCleanup)focusTrapCleanup();
+  if(!container)return;
+  const selector='button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])';
+  const nodes=[...container.querySelectorAll(selector)].filter(el=>!el.hasAttribute('disabled'));
+  if(!nodes.length)return;
+  const first=nodes[0], last=nodes[nodes.length-1];
+  const onKey=(e)=>{
+    if(e.key!=="Tab")return;
+    if(e.shiftKey && document.activeElement===first){e.preventDefault();last.focus();}
+    else if(!e.shiftKey && document.activeElement===last){e.preventDefault();first.focus();}
+  };
+  container.addEventListener("keydown",onKey);
+  first.focus();
+  focusTrapCleanup=()=>container.removeEventListener("keydown",onKey);
+}
+function weatherForCity(city){
+  const seed=Math.abs(Math.sin((city.lat+city.lng)*12.9898))*1000;
+  const cloud=Math.round(seed%75);
+  const humidity=Math.round((seed*1.3)%70+20);
+  const wind=Math.round((seed*0.9)%24+2);
+  const score=Math.max(1,Math.min(10,Math.round((10-city.bortle)*0.6 + (100-cloud)/20 + (24-wind)/12)));
+  return {cloud,humidity,wind,score,source:"fallback"};
+}
+async function getWeatherData(city){
+  const key = city.name_en;
+  const now = Date.now();
+  const cached = weatherCache.get(key);
+  if(cached && now - cached.ts < 10*60*1000)return cached.value;
+  const fallback = weatherForCity(city);
+  try{
+    const ctrl = new AbortController();
+    const timeout = setTimeout(()=>ctrl.abort(), 3500);
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lng}&current=cloud_cover,relative_humidity_2m,wind_speed_10m&timezone=auto`;
+    const res = await fetch(url,{signal:ctrl.signal});
+    clearTimeout(timeout);
+    if(!res.ok)throw new Error("weather_http");
+    const data = await res.json();
+    const cur = data?.current;
+    if(!cur)throw new Error("weather_empty");
+    const value = {
+      cloud: Math.round(cur.cloud_cover ?? fallback.cloud),
+      humidity: Math.round(cur.relative_humidity_2m ?? fallback.humidity),
+      wind: Math.round(cur.wind_speed_10m ?? fallback.wind),
+      score: fallback.score,
+      source: "live"
+    };
+    weatherCache.set(key,{ts:now,value});
+    return value;
+  }catch(_e){
+    weatherCache.set(key,{ts:now,value:fallback});
+    return fallback;
+  }
+}
+function updateUrlState(){
+  const params=new URLSearchParams();
+  if(selectedCity)params.set("city",selectedCity.name_en);
+  params.set("filter",currentFilter);
+  params.set("lang",currentLang);
+  params.set("layer",activeTileKey);
+  history.replaceState(null,"",`${location.pathname}?${params.toString()}`);
+}
+function restoreUrlState(){
+  const params=new URLSearchParams(location.search);
+  currentFilter=params.get("filter")||currentFilter;
+  currentLang=params.get("lang")||currentLang;
+  activeTileKey=params.get("layer")||activeTileKey;
+  const cityName=params.get("city");
+  if(cityName){
+    const found=citiesData.find(c=>c.name_en===cityName);
+    if(found)selectedCity=found;
+  }
+}
+function showTour(){
+  if(localStorage.getItem(TOUR_KEY))return;
+  const overlay=document.getElementById("tour-overlay");
+  if(!overlay)return;
+  overlay.innerHTML=`<div class="tour-card"><div class="tour-title">${tr("tour.title")}</div><div class="tour-text">${tr("tour.step1")}<br>${tr("tour.step2")}<br>${tr("tour.step3")}</div><div class="tour-actions"><button class="tour-btn" id="tour-skip">${tr("tour.skip")}</button><button class="tour-btn" id="tour-start">${tr("tour.start")}</button></div></div>`;
+  overlay.classList.add("show");
+  setScrollLock(true);
+  trapFocus(overlay);
+  const close=()=>{overlay.classList.remove("show");setScrollLock(false);localStorage.setItem(TOUR_KEY,"1");if(focusTrapCleanup)focusTrapCleanup();};
+  document.getElementById("tour-skip").onclick=close;
+  document.getElementById("tour-start").onclick=close;
+}
+function setupShareView(){
+  const btn=document.getElementById("share-view-btn");
+  if(!btn)return;
+  btn.onclick=async ()=>{
+    const url=location.href;
+    try{
+      if(navigator.clipboard?.writeText){
+        await navigator.clipboard.writeText(url);
+      }else{
+        const ta=document.createElement("textarea"); ta.value=url; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+      }
+      showToast(tr("share.copied"));
+    }catch(_e){
+      showToast(tr("share.failed"));
+    }
+  };
+}
+
+function setupVitals(){
+  if(!("PerformanceObserver" in window))return;
+  const send=(name,value)=>{ try{ navigator.sendBeacon?.('/vitals', JSON.stringify({name,value,path:location.pathname,t:Date.now()})); }catch(_e){} };
+  ["largest-contentful-paint","layout-shift","event"].forEach(type=>{
+    try{ new PerformanceObserver((list)=>{ list.getEntries().forEach(e=>send(type, e.value || e.duration || 0)); }).observe({type, buffered:true}); }catch(_e){}
+  });
+}
+
+function loadFavorites(){
+  try{
+    favorites = JSON.parse(localStorage.getItem(FAVORITES_KEY) || "[]");
+    if(!Array.isArray(favorites))favorites=[];
+  }catch(_e){favorites=[];}
+}
+function saveFavorites(){ localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites)); }
+function isFavorite(city){ return favorites.includes(city.name_en); }
+function toggleFavorite(city){
+  if(isFavorite(city))favorites = favorites.filter(name=>name!==city.name_en);
+  else favorites = [...favorites, city.name_en];
+  saveFavorites();
+  renderFavorites();
+  const favBtn = document.getElementById("favorite-btn");
+  if(favBtn && selectedCity && selectedCity.name_en === city.name_en){
+    favBtn.classList.toggle("active-star", isFavorite(city));
+  }
+}
+function findNearestDarkSky(){
+  if(!userLocation)return null;
+  const goodCities = citiesData.filter(c=>c.bortle<=3);
+  if(!goodCities.length)return null;
+  return [...goodCities].sort((a,b)=>distanceKm(userLocation.lat,userLocation.lng,a.lat,a.lng)-distanceKm(userLocation.lat,userLocation.lng,b.lat,b.lng))[0];
+}
+
+// ===== SPLASH ANIMATION =====
+(function(){
+  const canvas = document.getElementById("splash-canvas");
+  const ctx = canvas.getContext("2d");
+  const mouse = {x:0,y:0};
+  let stars = [];
+  let shootingStars = [];
+  let nextShoot = 0;
+
+  function resize(){
+    const dpr = devicePixelRatio||1;
+    canvas.width = innerWidth*dpr; canvas.height = innerHeight*dpr;
+    canvas.style.width = innerWidth+"px"; canvas.style.height = innerHeight+"px";
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    initStars();
+  }
+  function initStars(){
+    const count = Math.min(3000, Math.floor(innerWidth*innerHeight/350));
+    stars = [];
+    for(let i=0;i<count;i++){
+      const depth = Math.random();
+      stars.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight,baseAlpha:.15+Math.random()*.85,alpha:.5,size:.4+Math.random()*2,twinkleSpeed:.003+Math.random()*.015,twinklePhase:Math.random()*Math.PI*2,depth,waveGroup:Math.floor(Math.random()*8)});
+    }
+    nextShoot = performance.now()+5000+Math.random()*10000;
+  }
+  resize();
+  addEventListener("resize",resize);
+  addEventListener("mousemove",e=>{mouse.x=(e.clientX/innerWidth-.5)*2;mouse.y=(e.clientY/innerHeight-.5)*2;});
+
+  const waveFreqs=[.7,1,.4,1.3,.5,.9,1.5,.3];
+  function draw(now){
+    if(!splashRunning || !document.getElementById("splash") || document.hidden)return;
+    const cw=innerWidth,ch=innerHeight;
+    ctx.setTransform(devicePixelRatio||1,0,0,devicePixelRatio||1,0,0);
+    ctx.clearRect(0,0,cw,ch);
+    ctx.fillStyle="#000";ctx.fillRect(0,0,cw,ch);
+    const mx=mouse.x,my=mouse.y,ts=now*.001;
+    for(const s of stars){
+      const wp=.5+.5*Math.sin(ts*waveFreqs[s.waveGroup]*Math.PI*2);
+      const ip=.5+.5*Math.sin(now*s.twinkleSpeed+s.twinklePhase);
+      s.alpha=s.baseAlpha*(.3+.4*ip+.3*wp);
+      ctx.globalAlpha=Math.max(.03,Math.min(1,s.alpha));
+      ctx.fillStyle="#fff";ctx.beginPath();
+      ctx.arc(s.x-mx*s.depth*20,s.y-my*s.depth*20,s.size*.5,0,Math.PI*2);ctx.fill();
+    }
+    if(now>nextShoot){
+      shootingStars.push({x:Math.random()*cw*.7,y:Math.random()*ch*.3,vx:4+Math.random()*6,vy:2+Math.random()*4,life:0,maxLife:25+Math.random()*20});
+      nextShoot=now+15000+Math.random()*15000;
+    }
+    shootingStars=shootingStars.filter(s=>{
+      s.x+=s.vx;s.y+=s.vy;s.life++;
+      const p=s.life/s.maxLife;const a=p<.3?p/.3:1-(p-.3)/.7;
+      ctx.globalAlpha=Math.max(0,a*.8);ctx.strokeStyle="#fff";ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(s.x-s.vx*3,s.y-s.vy*3);ctx.stroke();
+      return s.life<s.maxLife;
+    });
+    ctx.globalAlpha=1;
+    splashAnim=requestAnimationFrame(draw);
+  }
+  splashAnim=requestAnimationFrame(draw);
+
+  document.getElementById("enter-btn").addEventListener("click",(e)=>{
+    splashRunning = false;
+    cancelAnimationFrame(splashAnim);
+    document.getElementById("splash").style.display="none";
+    document.getElementById("app").classList.add("show");
+    if(e.currentTarget)e.currentTarget.blur();
+    initApp();
+  });
+})();
+
+// ===== MAIN APP =====
+function initApp(){
+  restoreUrlState();
+  loadFavorites();
+  getUserLocation().then(loc=>{userLocation=loc;renderCityList();});
+  if(window.L){
+    initMap();
+  }else{
+    showToast("Map failed to load. Check network and retry.");
+    const mapNode = document.getElementById("map");
+    if(mapNode)mapNode.textContent = "Map is unavailable right now.";
+  }
+  renderTop5();
+  renderFavorites();
+  renderFilters();
+  renderCityList();
+  renderKbdHints();
+  updateFooter();
+  setupLangSwitcher();
+  setupHamburger();
+  setupKeyboard();
+  setupSearchHint();
+  setupShareView();
+  if(selectedCity){renderDetail();setActivePanel("detail");}
+  showTour();
+  setupVitals();
+  if("serviceWorker" in navigator){navigator.serviceWorker.register("./skyglow-sw.js").catch(()=>{});}
+}
+
+function initMap(){
+  if(map){
+    map.invalidateSize();
+    return;
+  }
+  map = L.map("map",{center:[48.5,67],zoom:5,zoomControl:true,minZoom:4,maxZoom:12});
+  mapReady = true;
+  tileLayers = {
+    defaultDark: L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",{maxZoom:19,attribution:'&copy; CARTO &copy; OSM',subdomains:"abcd"}),
+    satellite: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Tiles &copy; Esri"}),
+    atlas: L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",{maxZoom:19,attribution:"&copy; CARTO &copy; OSM",subdomains:"abcd"})
+  };
+  tileLayers.defaultDark.addTo(map);
+  const layerControl = L.control.layers({
+      [tr("layers.default_dark")]: tileLayers.defaultDark,
+      [tr("layers.satellite")]: tileLayers.satellite,
+      [tr("layers.atlas")]: tileLayers.atlas
+    },null,{position:"bottomright",collapsed:false}).addTo(map);
+  map.on("baselayerchange", (e)=>{
+    const key = Object.entries(tileLayers).find(([,layer])=>layer===e.layer)?.[0];
+    if(key)activeTileKey = key;
+  });
+  map._skyLayerControl = layerControl;
+  rebuildLayerControl();
+  citiesData.forEach(city=>{
+    const m = L.circleMarker([city.lat,city.lng],{radius:6,color:THEME.markerStroke,weight:1.2,opacity:.85,fillColor:getIrisColor(city.bortle),fillOpacity:1}).addTo(map);
+    m.bindTooltip(`<span style="font-weight:500">${sanitizeText(city.name_ru)}</span><br><span style="color:#FFB300">Bortle ${city.bortle}</span> · SQM ${city.sqm.toFixed(1)}`,{className:"city-tooltip",direction:"top",offset:[0,-10]});
+    m.off("click").on("click",()=>selectCity(city));
+    m.off("mouseover").on("mouseover",()=>{m.setRadius(10);highlightCityRow(city.name_en);});
+    m.off("mouseout").on("mouseout",()=>{m.setRadius(6);highlightCityRow(null);});
+    markers.set(city.name_en,m);
+  });
+  const mapElement = document.getElementById("map");
+  if("IntersectionObserver" in window && mapElement){
+    mapObserver = new IntersectionObserver(entries=>{
+      mapVisible = entries[0]?.isIntersecting ?? true;
+      if(mapVisible && mapReady)map.invalidateSize();
+    },{threshold:0.05});
+    mapObserver.observe(mapElement);
+  }
+}
+function renderFavorites(){
+  const row = document.getElementById("favorites-row");
+  const title = document.getElementById("favorites-label");
+  if(!row || !title)return;
+  title.textContent = tr("favorites.title");
+  row.innerHTML = "";
+  const favoriteCities = citiesData.filter(city=>favorites.includes(city.name_en));
+  if(!favoriteCities.length){
+    row.innerHTML = `<span class="fav-empty">${tr("favorites.empty")}</span>`;
+    return;
+  }
+  favoriteCities.forEach(city=>{
+    const btn = document.createElement("button");
+    btn.className = "fav-chip";
+    btn.textContent = city.name_ru;
+    btn.onclick = ()=>selectCity(city);
+    row.appendChild(btn);
+  });
+}
+function setupSearchHint(){
+  const input = document.getElementById("search-input");
+  const hint = document.getElementById("search-hint");
+  if(!input || !hint)return;
+  input.addEventListener("focus", ()=>{
+    const nearest = findNearestDarkSky();
+    if(!nearest)return;
+    hint.textContent = trf("search.nearest_hint",{city: nearest.name_en, bortle: nearest.bortle});
+    hint.classList.add("show");
+  });
+  input.addEventListener("blur", ()=>hint.classList.remove("show"));
+}
+function getIrisColor(bortle){
+  const t = Math.min(1, Math.max(0, (bortle - 1) / 8));
+  const hue = 125 - t * 125;
+  return `hsl(${hue}, 88%, ${42 + t * 16}%)`;
+}
+function getObservingColor(quality){
+  return THEME.observingColors[quality] || THEME.observingColors.poor;
+}
+
+function renderTop5(){
+  const row=document.getElementById("top5-row");
+  row.innerHTML="";
+  document.getElementById("top5-label").textContent=tr("panel.top5");
+  topDarkSky.forEach(c=>{
+    const btn=document.createElement("button");btn.className="chip";
+    btn.textContent=c.name_ru.length>10?c.name_ru.slice(0,9)+"…":c.name_ru;
+    btn.title=c.name_ru+" · Bortle "+c.bortle;
+    btn.onclick=()=>selectCity(c);
+    row.appendChild(btn);
+  });
+}
+
+function renderFilters(){
+  const chips=document.getElementById("filter-chips");
+  chips.innerHTML="";
+  [{key:"all",lk:"filter.all"},{key:"good",lk:"filter.good"},{key:"moderate",lk:"filter.moderate"},{key:"bad",lk:"filter.bad"}].forEach(({key,lk})=>{
+    const btn=document.createElement("button");
+    btn.className="filter-chip"+(currentFilter===key?" active":"");
+    btn.textContent=tr(lk);
+    btn.dataset.filterKey=key;
+    btn.onclick=()=>{currentFilter=key;renderFilters();renderCityList();updateUrlState();};
+    chips.appendChild(btn);
+  });
+  if(userLocation){
+    const sb=document.createElement("button");sb.className="sort-dist"+(sortByDistance?" active":"");
+    sb.textContent="📍";sb.title="Sort by distance";
+    sb.onclick=()=>{sortByDistance=!sortByDistance;renderFilters();renderCityList();updateUrlState();};
+    chips.appendChild(sb);
+  }
+  document.getElementById("search-input").placeholder=tr("search.placeholder");
+  document.getElementById("search-input").oninput=e=>{searchQuery=sanitizeQuery(e.target.value);renderCityList();};
+}
+
+function getFilteredCities(){
+  let result=citiesData.filter(c=>{
+    if(currentFilter!=="all"&&c.type!==currentFilter)return false;
+    if(!searchQuery)return true;
+    return sanitizeText(c.name_ru).toLowerCase().includes(searchQuery)||sanitizeText(c.name_en).toLowerCase().includes(searchQuery);
+  });
+  if(sortByDistance&&userLocation){
+    result=[...result].sort((a,b)=>distanceKm(userLocation.lat,userLocation.lng,a.lat,a.lng)-distanceKm(userLocation.lat,userLocation.lng,b.lat,b.lng));
+  }
+  return result;
+}
+
+function renderCityList(){
+  const list=document.getElementById("city-list");
+  const filtered=getFilteredCities();
+  document.getElementById("cities-label").textContent=tr("panel.cities");
+  document.getElementById("cities-count").textContent=filtered.length+"/"+citiesData.length;
+  list.innerHTML="";
+  if(!filtered.length){list.innerHTML=`<div class="no-results">${tr("no_results")}</div>`;return;}
+  filtered.forEach(city=>{
+    const row=document.createElement("div");
+    row.className="city-row"+(selectedCity&&selectedCity.name_en===city.name_en?" active":"");
+    row.dataset.name=city.name_en;
+    const dist=userLocation?distanceKm(userLocation.lat,userLocation.lng,city.lat,city.lng):null;
+    const distStr=dist!==null?` · ${dist<100?dist.toFixed(0):Math.round(dist/10)*10}km`:"";
+    const irisColor = getIrisColor(city.bortle);
+    row.setAttribute("tabindex","0");
+    row.setAttribute("role","button");
+    row.setAttribute("aria-label", `Open details for ${sanitizeText(city.name_en)}, Bortle ${city.bortle}`);
+    const dot = createEl("span","city-dot");
+    dot.style.background = irisColor;
+    dot.style.boxShadow = `0 0 10px ${irisColor}66`;
+    dot.setAttribute("aria-hidden","true");
+    const info = createEl("div","city-info");
+    info.appendChild(createEl("div","city-name",sanitizeText(city.name_ru)));
+    info.appendChild(createEl("div","city-meta",`${sanitizeText(city.name_en)} · SQM ${city.sqm.toFixed(1)}${distStr}`));
+    const b = createEl("span","city-bortle",String(city.bortle));
+    const sr = createEl("span","sr-only",`Bortle class ${city.bortle}`);
+    row.append(dot,info,b,sr);
+    const activate=()=>selectCity(city);
+    row.onclick=activate;
+    row.onkeydown=onActionKey(activate);
+    row.onmouseenter=()=>{hoveredCity=city.name_en;highlightMarker(city.name_en);};
+    row.onmouseleave=()=>{hoveredCity=null;highlightMarker(null);};
+    list.appendChild(row);
+  });
+}
+
+function highlightCityRow(nameEn){
+  document.querySelectorAll(".city-row").forEach(r=>{
+    r.classList.toggle("highlighted",r.dataset.name===nameEn);
+  });
+}
+function highlightMarker(nameEn){
+  markers.forEach((m,name)=>{
+    if(name===nameEn){m.setRadius(10);m.setStyle({weight:2,opacity:1});}
+    else{m.setRadius(6);m.setStyle({weight:1,opacity:.8});}
+  });
+}
+
+function selectCity(city){
+  selectedCity=city;comparing=false;
+  renderCityList();
+  renderDetail();
+  setActivePanel("detail");
+  setScrollLock(window.matchMedia("(max-width: 767px)").matches);
+  if(map)map.flyTo([city.lat,city.lng],8,{duration:1});
+  // Close mobile menu
+  document.getElementById("mobile-overlay").classList.remove("show");
+  announce(`${sanitizeText(city.name_ru)} selected`);
+  updateUrlState();
+}
+
+function renderDetail(){
+  // Kill pending timers + zombie sky animation BEFORE touching DOM (close race window)
+  clearDetailTimeouts();
+  if(stopSkyAnim){stopSkyAnim();stopSkyAnim=null;}
+  const panel=document.getElementById("right-panel");
+  if(!selectedCity){setActivePanel(null);return;}
+  setActivePanel("detail");
+  const city=selectedCity;
+  const moon=moonPhase();
+  const nextNM=nextNewMoon();
+  const obs=observingQuality(moon.illumination);
+  const rec=getRecommendation(city.bortle);
+  const dist=userLocation?distanceKm(userLocation.lat,userLocation.lng,city.lat,city.lng):null;
+  const typeLabel=tr("type."+city.type);
+  const obsColor=getObservingColor(obs.quality);
+  const wx=weatherForCity(city);
+
+  let distHtml="";
+  if(dist!==null){
+    distHtml=`<div class="col-span-2"><span class="label">${tr("detail.distance")}</span><span class="val-amber" style="font-size:14px">${dist<100?dist.toFixed(0):Math.round(dist/10)*10} km</span></div>`;
+  }
+
+  panel.innerHTML=`
+    <div class="rp-header">
+      <div style="min-width:0;flex:1">
+        <h3>${sanitizeText(city.name_ru)}</h3>
+        <span class="sub-en">${sanitizeText(city.name_en)}</span>
+      </div>
+      <div class="rp-btns">
+        <button class="rp-btn ${isFavorite(city)?"active-star":""}" id="favorite-btn" title="Favorite" aria-label="Toggle favorite">${makeSvgIcon("M12 3.5l2.7 5.47 6.04.88-4.37 4.26 1.03 6.02L12 17.3l-5.4 2.83 1.03-6.02-4.37-4.26 6.04-.88L12 3.5z")}</button>
+        <button class="rp-btn rp-compare-btn" id="compare-btn" aria-label="Open compare panel">${makeSvgIcon("M4 18V8m8 10V4m8 14v-6")}</button>
+        <button class="rp-btn" id="close-detail" aria-label="Close detail panel">${makeSvgIcon("M6 6l12 12M18 6L6 18")}</button>
+      </div>
+    </div>
+    <div class="rp-grid">
+      <div><span class="label">BORTLE</span><span class="val-amber">${city.bortle}</span></div>
+      <div><span class="label">SQM</span><span class="val-amber">${city.sqm.toFixed(1)}<small>mag/as²</small></span></div><div><span class="label">${tr("detail.score")}</span><span class="val-amber" style="font-size:18px">${wx.score}/10</span></div>
+      <div><span class="label">${tr("detail.coords")}</span><span class="val">${city.lat.toFixed(2)}°N ${city.lng.toFixed(2)}°E</span></div>
+      <div><span class="label">${tr("detail.pollution")}</span><div class="type-bar"><span style="background:${THEME.stateColors[city.type]}"></span><span class="val">${typeLabel}</span></div></div>
+      <div><span class="label">${tr("detail.density")}</span><span class="val">${city.starDensity.toFixed(2)}</span></div>
+      <div><span class="label">${tr("detail.source")}</span><span class="val">${city.estimate?tr("detail.estimate"):tr("detail.measured")}</span></div>
+      ${distHtml}
+    </div>
+    <div class="rp-moon">
+      <span class="head">${tr("detail.moon")}</span>
+      <div class="moon-row">
+        <span class="moon-emoji">${moon.emoji}</span>
+        <div class="moon-info">
+          <div class="name">${moon.name}</div>
+          <div class="detail">${Math.round(moon.illumination*100)}% · ${tr("detail.next_new")}: ${nextNM.toLocaleDateString()}</div>
+        </div>
+      </div>
+      <div class="observing-row"><span class="observing-dot" style="background:${obsColor}"></span><span class="observing-label">${obs.label}</span></div>
+    </div>
+    <div class="rp-section bordered">
+      <span class="head">${tr("detail.weather")}</span>
+      <div class="weather-row loading" id="weather-row"><span class="weather-pill">Cloud ${wx.cloud}%</span><span class="weather-pill">Humidity ${wx.humidity}%</span><span class="weather-pill">Wind ${wx.wind} km/h</span><span class="weather-pill" id="weather-source">${tr("weather.fallback")}</span></div>
+    </div>
+    <div class="rp-section bordered">
+      <span class="head">${tr("detail.sky_sim")}</span>
+      <div class="loading-dots" id="sky-loading"><span></span><span></span><span></span></div>
+      <div id="sky-canvas-wrap" style="display:none;text-align:center"></div>
+    </div>
+    <div class="rp-section bordered" style="text-align:center">
+      <span class="head">${tr("detail.sqm_trend")}</span>
+      <canvas id="sparkline-canvas" style="display:block;margin:0 auto"></canvas>
+    </div>
+    <div class="rp-section bordered">
+      <button class="export-btn" id="export-btn">${tr("detail.save")}</button>
+    </div>
+    <div class="rp-section bordered-top">
+      <span class="head">${tr("detail.recommend")}</span>
+      <div class="rec-block"><span class="rec-label">${tr("detail.observing")}</span><p>${sanitizeText(rec.objects)}</p></div>
+      <div class="rec-block"><span class="rec-label">🔭</span><p>${sanitizeText(rec.equipment)}</p></div>
+      <div class="rec-block"><span class="rec-label">💡</span><p>${sanitizeText(rec.tips)}</p></div>
+    </div>
+    ${city.notes?`<div class="rp-section"><span class="head">${tr("detail.note")}</span><p class="notes-text">${sanitizeText(city.notes)}</p></div>`:""}
+  `;
+
+  document.getElementById("close-detail").onclick=()=>{selectedCity=null;renderDetail();renderCityList();setScrollLock(false);restoreFocus();};
+  document.getElementById("compare-btn").onclick=()=>{rememberFocus(document.activeElement);comparing=true;renderCompare();setScrollLock(true);};
+  document.getElementById("favorite-btn").onclick=()=>toggleFavorite(city);
+  document.getElementById("export-btn").onclick=()=>exportPng(city);
+
+  getWeatherData(city).then(realWx=>{
+    if(!selectedCity || selectedCity.name_en!==city.name_en)return;
+    const weatherRow=document.getElementById("weather-row");
+    const weatherSource=document.getElementById("weather-source");
+    if(weatherRow){
+      weatherRow.classList.remove("loading");
+      weatherRow.innerHTML=`<span class="weather-pill">Cloud ${realWx.cloud}%</span><span class="weather-pill">Humidity ${realWx.humidity}%</span><span class="weather-pill">Wind ${realWx.wind} km/h</span><span class="weather-pill" id="weather-source">${realWx.source==="live"?tr("weather.live"):tr("weather.fallback")}</span>`;
+    }
+    if(weatherSource){weatherSource.textContent = realWx.source==="live"?tr("weather.live"):tr("weather.fallback");}
+  });
+
+  // (cleanup already done at top of renderDetail — see lines 630-631)
+
+  detailTimeouts.push(setTimeout(()=>{
+    const loading=document.getElementById("sky-loading");
+    const wrap=document.getElementById("sky-canvas-wrap");
+    if(!loading||!wrap)return; // panel was re-rendered
+    loading.style.display="none";
+    wrap.style.display="block";
+    const canvas=document.createElement("canvas");
+    canvas.id="sky-canvas";
+    wrap.appendChild(canvas);
+    stopSkyAnim=drawSkyCanvas(canvas,city.type,280);
+  },250));
+
+  // Sparkline
+  detailTimeouts.push(setTimeout(()=>{
+    const c=document.getElementById("sparkline-canvas");
+    if(c)drawSparkline(c,city.sqmHistory,280,40);
+  },50));
+}
+
+// (Detail-panel lifecycle helpers moved to App State block above to avoid TDZ)
+
+// ===== SKY CANVAS =====
+function drawSkyCanvas(canvas,type,size){
+  if(canvas._animId)cancelAnimationFrame(canvas._animId);
+  const ctx=canvas.getContext("2d");
+  const dpr=devicePixelRatio||1;
+  canvas.width=size*dpr;canvas.height=size*dpr;
+  canvas.style.width=size+"px";canvas.style.height=size+"px";
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+
+  let count,maxAlpha,maxSize,twinkle;
+  const isMobile = window.innerWidth < 768;
+  if(type==="good"){count=isMobile?300:600;maxAlpha=1;maxSize=1.8;twinkle=.7;}
+  else if(type==="moderate"){count=250;maxAlpha=.7;maxSize=1.3;twinkle=.4;}
+  else{count=40;maxAlpha=.5;maxSize=1.6;twinkle=.15;}
+
+  const stars=[];
+  for(let i=0;i<count;i++){
+    stars.push({x:Math.random()*size,y:Math.random()*size,baseAlpha:(type==="bad"?.15:.1)+Math.random()*(maxAlpha-.1),alpha:.5,size:.3+Math.random()*maxSize,speed:.005+Math.random()*.025,phase:Math.random()*Math.PI*2});
+  }
+
+  const milky=[];
+  if(type==="good"){
+    for(let i=0;i<(isMobile?150:300);i++){
+      const t=Math.random();
+      milky.push({x:t*size+(Math.random()-.5)*size*.24,y:t*size*.7+size*.15+(Math.random()-.5)*size*.12,a:.03+Math.random()*.05,r:.4+Math.random()});
+    }
+  }
+
+  let stopped=false;
+  let idleStopId=null;
+  const idleCb = window.requestIdleCallback || ((cb)=>setTimeout(()=>cb({didTimeout:false,timeRemaining:()=>0}),250));
+  const cancelIdleCb = window.cancelIdleCallback || clearTimeout;
+  let intersecting = true;
+  const isVisible = ()=>{
+    const rect = canvas.getBoundingClientRect();
+    return intersecting && rect.bottom > 0 && rect.top < innerHeight && rect.right > 0 && rect.left < innerWidth && document.contains(canvas) && !document.hidden;
+  };
+  let io = null;
+  if("IntersectionObserver" in window){
+    io = new IntersectionObserver(entries=>{
+      intersecting = entries[0]?.isIntersecting ?? true;
+      if(intersecting && !stopped && !canvas._animId)canvas._animId=requestAnimationFrame(draw);
+      if(!intersecting && canvas._animId){cancelAnimationFrame(canvas._animId);canvas._animId=0;}
+    },{threshold:0.05});
+    io.observe(canvas);
+    skyObservers.push(io);
+  }
+  const onVis = ()=>{
+    if(document.hidden && canvas._animId){cancelAnimationFrame(canvas._animId);canvas._animId=0;}
+    if(!document.hidden && isVisible() && !stopped && !canvas._animId){canvas._animId=requestAnimationFrame(draw);}
+  };
+  document.addEventListener("visibilitychange", onVis);
+  const scheduleIdleStop = ()=>{
+    if(idleStopId)cancelIdleCb(idleStopId);
+    idleStopId = idleCb(()=>{
+      if(!isVisible() && !stopped){
+        stopped = true;
+        if(canvas._animId)cancelAnimationFrame(canvas._animId);
+        canvas._animId = 0;
+      }else if(!stopped){
+        scheduleIdleStop();
+      }
+    }, {timeout:600});
+  };
+  function draw(now){
+    if(stopped || !isVisible())return;
+    ctx.fillStyle="#000";ctx.fillRect(0,0,size,size);
+    if(type==="good"){
+      ctx.save();ctx.translate(size/2,size/2);ctx.rotate(-.6);ctx.translate(-size/2,-size/2);
+      const g=ctx.createLinearGradient(0,size*.3,0,size*.7);
+      g.addColorStop(0,"rgba(255,255,255,0)");g.addColorStop(.25,"rgba(255,255,255,.025)");
+      g.addColorStop(.5,"rgba(255,255,255,.05)");g.addColorStop(.75,"rgba(255,255,255,.025)");
+      g.addColorStop(1,"rgba(255,255,255,0)");
+      ctx.fillStyle=g;ctx.fillRect(-20,0,size+40,size);ctx.restore();
+      for(const d of milky){ctx.globalAlpha=d.a;ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(d.x,d.y,d.r,0,Math.PI*2);ctx.fill();}
+    }
+    const t=now*.001;
+    for(const s of stars){
+      const p=.5+.5*Math.sin(t*(s.speed*100)+s.phase);
+      s.alpha=s.baseAlpha*((1-twinkle)+twinkle*p);
+      ctx.globalAlpha=Math.max(.03,s.alpha);ctx.fillStyle="#fff";ctx.beginPath();
+      ctx.arc(s.x,s.y,s.size*.5,0,Math.PI*2);ctx.fill();
+    }
+    ctx.globalAlpha=1;
+    canvas._animId=requestAnimationFrame(draw);
+  }
+  canvas._animId=requestAnimationFrame(draw);
+  scheduleIdleStop();
+  return ()=>{
+    stopped=true;
+    if(io){io.disconnect(); skyObservers = skyObservers.filter(item=>item!==io);}
+    document.removeEventListener("visibilitychange", onVis);
+    if(idleStopId)cancelIdleCb(idleStopId);
+    if(canvas._animId)cancelAnimationFrame(canvas._animId);
+    canvas._animId=0;
+  };
+}
+
+// ===== SPARKLINE =====
+function drawSparkline(canvas,data,w,h){
+  if(!canvas)return;
+  if(canvas._animId)cancelAnimationFrame(canvas._animId);
+  const ctx=canvas.getContext("2d");
+  const dpr=devicePixelRatio||1;
+  canvas.width=w*dpr;canvas.height=h*dpr;
+  canvas.style.width=w+"px";canvas.style.height=h+"px";
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+
+  const yMin=16,yMax=22.5,px=8,py=4,cw=w-px*2,ch=h-py*2;
+  const toX=i=>px+(i/(data.length-1))*cw;
+  const toY=v=>py+ch-((v-yMin)/(yMax-yMin))*ch;
+
+  ctx.strokeStyle="rgba(255,255,255,.06)";ctx.lineWidth=.5;
+  ctx.beginPath();ctx.moveTo(px,toY(20));ctx.lineTo(w-px,toY(20));ctx.stroke();
+
+  const points = data.map((v,i)=>({x:toX(i),y:toY(v)}));
+  let progress = 0;
+  function drawFrame(){
+    progress = Math.min(1, progress + 0.06);
+    ctx.clearRect(0,0,w,h);
+    ctx.strokeStyle="rgba(255,255,255,.06)";ctx.lineWidth=.5;
+    ctx.beginPath();ctx.moveTo(px,toY(20));ctx.lineTo(w-px,toY(20));ctx.stroke();
+
+    const cut = Math.max(2, Math.floor(points.length * progress));
+    const visible = points.slice(0, cut);
+    const lineGrad = ctx.createLinearGradient(0,0,w,0);
+    lineGrad.addColorStop(0,"rgba(123,229,182,.85)");
+    lineGrad.addColorStop(1,"rgba(255,146,201,.95)");
+
+    ctx.beginPath();
+    visible.forEach((p,i)=>i===0?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y));
+    ctx.strokeStyle=lineGrad;ctx.lineWidth=2;ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(visible[0].x,h-py);
+    visible.forEach((p)=>ctx.lineTo(p.x,p.y));
+    ctx.lineTo(visible[visible.length-1].x,h-py);
+    ctx.closePath();
+    const fillGrad = ctx.createLinearGradient(0,py,0,h);
+    fillGrad.addColorStop(0,"rgba(121,214,255,.32)");
+    fillGrad.addColorStop(1,"rgba(121,214,255,.02)");
+    ctx.fillStyle = fillGrad;
+    ctx.fill();
+
+    const end = visible[visible.length-1];
+    const pulse = 3 + Math.sin(performance.now() * 0.012) * 1.4;
+    ctx.fillStyle="rgba(255,188,119,.95)";ctx.beginPath();ctx.arc(end.x,end.y,pulse,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="rgba(255,255,255,.95)";ctx.beginPath();ctx.arc(end.x,end.y,1.9,0,Math.PI*2);ctx.fill();
+
+    ctx.fillStyle="rgba(255,255,255,.45)";ctx.font="10px 'JetBrains Mono',monospace";
+    ctx.textAlign="left";ctx.fillText("2020",px,h-1);
+    ctx.textAlign="right";ctx.fillText("2025",w-px,h-1);
+    if(progress<1)canvas._animId=requestAnimationFrame(drawFrame);
+  }
+  drawFrame();
+}
+
+// ===== EXPORT PNG =====
+function exportPng(city, attempt=0){
+  const src=document.getElementById("sky-canvas");
+  if(!src||src.width===0||src.height===0){
+    showToast(tr("export.not_ready"));
+    if(attempt<2){
+      setTimeout(()=>exportPng(city, attempt+1),500);
+    }
+    return;
+  }
+  const size=280,footerH=30,dpr=devicePixelRatio||1;
+  const c=document.createElement("canvas");
+  c.width=size*dpr;c.height=(size+footerH)*dpr;
+  const ctx=c.getContext("2d");ctx.scale(dpr,dpr);
+  ctx.drawImage(src,0,0,size,size);
+  ctx.fillStyle="#000";ctx.fillRect(0,size,size,footerH);
+  ctx.fillStyle="#fff";ctx.font="10px 'Space Mono',monospace";ctx.textAlign="center";
+  const date=new Date().toISOString().split("T")[0];
+  ctx.fillText(`${sanitizeText(city.name_ru)} · Bortle ${city.bortle} · SQM ${city.sqm.toFixed(1)} · ${date}`,size/2,size+18);
+  const a=document.createElement("a");
+  a.download=`skyglow_${city.name_en.toLowerCase().replace(/\s+/g,"_")}_${date}.png`;
+  a.href=c.toDataURL("image/png");a.click();
+}
+
+// ===== COMPARE =====
+let stopCompareAnims=[];
+function clearCompareAnims(){stopCompareAnims.forEach(fn=>fn&&fn());stopCompareAnims=[];}
+function renderCompare(){
+  const panel=document.getElementById("compare-panel");
+  if(!comparing||!selectedCity||!bestCity){setActivePanel(null);clearCompareAnims();return;}
+  setActivePanel("compare");
+  setTimeout(()=>trapFocus(panel),0);
+  const cities=[selectedCity,bestCity];
+  panel.innerHTML=`
+    <div class="cp-header">
+      <span>${tr("compare.title")}</span>
+      <button class="rp-btn" id="close-compare" aria-label="Close compare panel">${makeSvgIcon("M6 6l12 12M18 6L6 18")}</button>
+    </div>
+    ${cities.map((c,i)=>`
+      <div class="cp-city">
+        <div class="name">${c.name_ru}${i===1?`<span class="best-tag">${tr("compare.best")}</span>`:""}</div>
+        <div class="cp-stats">
+          <div class="stat"><span class="lbl">BORTLE</span><span class="v">${c.bortle}</span></div>
+          <div class="stat"><span class="lbl">SQM</span><span class="v">${c.sqm.toFixed(1)}</span></div><div class="stat"><span class="lbl">${tr("detail.score")}</span><span class="v2">${weatherForCity(c).score}/10</span></div>
+          <div class="stat"><span class="lbl">${tr("detail.density")}</span><span class="v2">${c.starDensity.toFixed(2)}</span></div>
+        </div>
+        <canvas id="compare-sky-${i}" style="display:block"></canvas>
+      </div>
+    `).join("")}
+  `;
+  document.getElementById("close-compare").onclick=()=>{comparing=false;clearCompareAnims();if(selectedCity){renderDetail();setActivePanel("detail");}else{setActivePanel(null);}setScrollLock(false);restoreFocus();};
+  clearCompareAnims();
+  setTimeout(()=>{
+    if(!comparing)return;
+    cities.forEach((c,i)=>{
+      const cv=document.getElementById("compare-sky-"+i);
+      if(cv)stopCompareAnims.push(drawSkyCanvas(cv,c.type,300));
+    });
+  },50);
+}
+
+// ===== KEYBOARD HINTS =====
+function renderKbdHints(){
+  const el=document.getElementById("kbd-hints");
+  const hints=[["G",tr("kbd.center")],["ESC",tr("kbd.close")],["F",tr("kbd.filter")]];
+  el.textContent="";
+  hints.forEach(([k,d])=>{
+    const wrap=createEl("div","kbd-hint");
+    wrap.appendChild(createEl("span","key",k));
+    wrap.appendChild(createEl("span","desc",d));
+    el.appendChild(wrap);
+  });
+}
+
+// ===== KEYBOARD =====
+function setupKeyboard(){
+  addEventListener("keydown",e=>{
+    const tag=e.target.tagName;
+    if(tag==="INPUT"||tag==="TEXTAREA")return;
+    if(e.key==="Escape"){
+      if(document.getElementById("mobile-overlay").classList.contains("show")){
+        document.getElementById("mobile-overlay").classList.remove("show");
+  announce(`${sanitizeText(city.name_ru)} selected`);
+  updateUrlState();
+        setScrollLock(false);
+        restoreFocus();
+      }else if(comparing){
+        comparing=false;
+        clearCompareAnims();
+        if(selectedCity){renderDetail();setActivePanel("detail");}else{setActivePanel(null);}
+        setScrollLock(false);
+        restoreFocus();
+      }else{
+        selectedCity=null;
+        renderDetail();
+        renderCityList();
+        setScrollLock(false);
+        restoreFocus();
+      }
+    }
+    if((e.key==="g"||e.key==="G")&&selectedCity&&map){
+      map.flyTo([selectedCity.lat,selectedCity.lng],8,{duration:1});
+    }
+    if(e.key==="f"||e.key==="F"){
+      const chips=document.querySelectorAll(".filter-chip");
+      if(chips.length)chips[0].focus();
+    }
+  });
+}
+
+// ===== LANGUAGE =====
+function rebuildLayerControl(){
+  if(!map)return;
+  if(map._skyLayerControl){
+    map.removeControl(map._skyLayerControl);
+    map._skyLayerControl = null;
+  }
+  Object.values(tileLayers).forEach(layer=>{ if(map.hasLayer(layer))map.removeLayer(layer); });
+  if(tileLayers[activeTileKey])tileLayers[activeTileKey].addTo(map);
+  map._skyLayerControl = L.control.layers(
+    {
+      [tr("layers.default_dark")]: tileLayers.defaultDark,
+      [tr("layers.satellite")]: tileLayers.satellite,
+      [tr("layers.atlas")]: tileLayers.atlas
+    },
+    null,
+    {position:"bottomright",collapsed:false}
+  ).addTo(map);
+  updateUrlState();
+}
+
+function setupLangSwitcher(){
+  document.querySelectorAll(".lang-btn").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      currentLang=btn.dataset.lang;
+      document.querySelectorAll(".lang-btn").forEach(b=>b.classList.toggle("active",b.dataset.lang===currentLang));
+      refreshUI();
+      updateUrlState();
+    });
+  });
+}
+function refreshUI(){
+  document.getElementById("header-tag").textContent=tr("app.data_hub");
+  document.getElementById("footer-data").textContent=tr("footer.data");
+  const shareBtn=document.getElementById("share-view-btn"); if(shareBtn)shareBtn.textContent="Share";
+  document.getElementById("data-quality").innerHTML=`${tr("data.quality")} <a href="https://www.lightpollutionmap.info" target="_blank" rel="noopener">${tr("data.sources")}</a>`;
+  renderTop5();renderFavorites();renderFilters();renderCityList();renderKbdHints();updateFooter();
+  if(map){
+    rebuildLayerControl();
+  }
+  if(selectedCity)renderDetail();
+  if(comparing)renderCompare();
+  document.getElementById("splash-sub").textContent=tr("app.subtitle");
+  document.getElementById("enter-btn").textContent=tr("app.enter");
+}
+
+// ===== HAMBURGER (MOBILE) =====
+function setupHamburger(){
+  const overlay=document.getElementById("mobile-overlay");
+  const sidebar=document.getElementById("mobile-sidebar");
+  document.getElementById("hamburger").onclick=(e)=>{
+    loadFavorites();
+    rememberFocus(e.currentTarget);
+    setScrollLock(true);
+    overlay.classList.add("show");
+    sidebar.innerHTML="";
+    // Clone left panel content into mobile sidebar
+    const lp=document.getElementById("left-panel");
+    sidebar.innerHTML=lp.innerHTML;
+    renderFavoritesInSidebar(sidebar);
+    // Re-bind events
+    sidebar.querySelectorAll(".chip").forEach((btn,i)=>{btn.onclick=()=>selectCity(topDarkSky[i]);});
+    sidebar.querySelectorAll(".fav-chip").forEach(btn=>{
+      const city = citiesData.find(c=>c.name_ru===btn.textContent);
+      if(city)btn.onclick=()=>selectCity(city);
+    });
+    sidebar.querySelectorAll(".filter-chip").forEach(btn=>{
+      btn.onclick=()=>{
+        if(btn.dataset.filterKey)currentFilter=btn.dataset.filterKey;
+        renderFilters();
+        renderCityList();
+        renderCityListInSidebar(sidebar);
+    trapFocus(sidebar);
+      };
+    });
+    const mobileSearch=sidebar.querySelector(".search-input");
+    if(mobileSearch)mobileSearch.oninput=e=>{searchQuery=sanitizeQuery(e.target.value);renderCityListInSidebar(sidebar);};
+    renderCityListInSidebar(sidebar);
+    trapFocus(sidebar);
+  };
+  document.getElementById("mobile-backdrop").onclick=()=>{overlay.classList.remove("show");setScrollLock(false);restoreFocus();};
+}
+function renderCityListInSidebar(sidebar){
+  const listEl=sidebar.querySelector(".city-list");
+  if(!listEl)return;
+  const filtered=getFilteredCities();
+  listEl.innerHTML="";
+  filtered.forEach(city=>{
+    const row=document.createElement("div");row.className="city-row";row.dataset.name=city.name_en;
+    const dist=userLocation?distanceKm(userLocation.lat,userLocation.lng,city.lat,city.lng):null;
+    const distStr=dist!==null?` · ${dist<100?dist.toFixed(0):Math.round(dist/10)*10}km`:"";
+    row.setAttribute("tabindex","0");
+    row.setAttribute("role","button");
+    row.setAttribute("aria-label", `Open details for ${sanitizeText(city.name_en)}, Bortle ${city.bortle}`);
+    const d = createEl("span","city-dot"); d.style.background = getIrisColor(city.bortle); d.setAttribute("aria-hidden","true");
+    const info = createEl("div","city-info");
+    info.appendChild(createEl("div","city-name",sanitizeText(city.name_ru)));
+    info.appendChild(createEl("div","city-meta",`${sanitizeText(city.name_en)} · SQM ${city.sqm.toFixed(1)}${distStr}`));
+    const bortle = createEl("span","city-bortle",String(city.bortle));
+    row.append(d,info,bortle);
+    const activate = ()=>selectCity(city);
+    row.onclick=activate;
+    row.onkeydown=onActionKey(activate);
+    listEl.appendChild(row);
+  });
+}
+function renderFavoritesInSidebar(sidebar){
+  const row=sidebar.querySelector("#favorites-row");
+  const label=sidebar.querySelector("#favorites-label");
+  if(!row || !label)return;
+  label.textContent=tr("favorites.title");
+  row.innerHTML="";
+  const favCities = citiesData.filter(city=>favorites.includes(city.name_en));
+  if(!favCities.length){
+    row.innerHTML=`<span class="fav-empty">${tr("favorites.empty")}</span>`;
+    return;
+  }
+  favCities.forEach(city=>{
+    const chip=document.createElement("button");
+    chip.className="fav-chip";
+    chip.textContent=city.name_ru;
+    chip.onclick=()=>selectCity(city);
+    row.appendChild(chip);
+  });
+}
+
+function updateFooter(){
+  document.getElementById("footer-count").textContent=citiesData.length+" "+tr("locations")+" · KZ";
+}
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden){
+    if(stopSkyAnim){stopSkyAnim();stopSkyAnim=null;}
+    clearCompareAnims();
+  }else if(selectedCity){
+    renderDetail();
+    if(comparing)renderCompare();
+  }
+});
+</script>
+</body>
+</html>
